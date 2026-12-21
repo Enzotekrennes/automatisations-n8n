@@ -1,0 +1,344 @@
+{
+  "name": "Conciergerie – Alerte double réservation (toutes les 2 h)",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours",
+              "hoursInterval": 2
+            }
+          ]
+        }
+      },
+      "id": "deac5283-9d8e-4c83-a932-21eb0e551feb",
+      "name": "Toutes les 2 heures",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "cf6d9404-8a55-4104-a268-533ab7349ccb",
+      "name": "Lancer à la main",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "manual",
+        "assignments": {
+          "assignments": [
+            {
+              "id": "4e6fe3bd-57f5-45f8-ad0b-256b88df2ce9",
+              "name": "calendriers",
+              "type": "array",
+              "value": "[\n  {\n    \"logement\": \"Studio Vieux-Port\",\n    \"plateforme\": \"Airbnb\",\n    \"url\": \"https://www.airbnb.fr/calendar/ical/A_REMPLACER.ics\"\n  },\n  {\n    \"logement\": \"Studio Vieux-Port\",\n    \"plateforme\": \"Booking\",\n    \"url\": \"https://admin.booking.com/hotel/hoteladmin/ical.html?t=A_REMPLACER\"\n  },\n  {\n    \"logement\": \"T2 Canebière\",\n    \"plateforme\": \"Airbnb\",\n    \"url\": \"https://www.airbnb.fr/calendar/ical/A_REMPLACER.ics\"\n  },\n  {\n    \"logement\": \"Loft Panier\",\n    \"plateforme\": \"Airbnb\",\n    \"url\": \"https://www.airbnb.fr/calendar/ical/A_REMPLACER.ics\"\n  }\n]"
+            },
+            {
+              "id": "6f619c5c-c291-48c5-a941-336204b8550d",
+              "name": "resumes_ignores",
+              "type": "array",
+              "value": "[]"
+            },
+            {
+              "id": "d8217743-20e0-4f98-a519-34d925002045",
+              "name": "destinataires",
+              "type": "string",
+              "value": "equipe@example.com"
+            },
+            {
+              "id": "5b9896eb-1e8c-4519-a6e1-3d654aed6e25",
+              "name": "expediteur",
+              "type": "string",
+              "value": "conciergerie@example.com"
+            },
+            {
+              "id": "92abd165-7fd6-4282-ac87-7e4fc91aa486",
+              "name": "mode_test",
+              "type": "boolean",
+              "value": true
+            },
+            {
+              "id": "b8ee427b-791a-4d2b-ae78-2aace7e4db2e",
+              "name": "date_reference",
+              "type": "string",
+              "value": ""
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "options": {}
+      },
+      "id": "095311d0-067c-4427-a21c-17db25f61d89",
+      "name": "Config",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        240,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "calendriers",
+        "options": {}
+      },
+      "id": "e2148e5c-069f-42cf-a860-e3099b00da85",
+      "name": "Lister les calendriers",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        480,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.url }}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "text"
+            }
+          },
+          "timeout": 15000
+        }
+      },
+      "id": "1e5c7bb6-bfac-440d-aab9-8f89267fa6fc",
+      "name": "Télécharger le calendrier",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        720,
+        100
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Finds stays of the same home that overlap across calendars, and alerts once per conflict.\nconst config = $('Config').first().json;\nconst aujourdHui = jourDeReference(config).toISODate();\nconst sources = $('Lister les calendriers').all();\nconst ignores = config.resumes_ignores.map((r) => r.toLowerCase());\n\nconst parLogement = {};\nconst erreurs = [];\n$input.all().forEach((item, index) => {\n  const source = sources[index].json;\n  if (!calendrierValide(item)) {\n    erreurs.push(`${source.logement} (${source.plateforme}) : calendrier injoignable ou invalide`);\n    return;\n  }\n  const sejours = lireIcal(item.json.data)\n    .filter((s) => s.fin > aujourdHui)\n    .filter((s) => !ignores.some((motif) => String(s.resume ?? '').toLowerCase().includes(motif)))\n    .map((s) => ({ ...s, plateforme: source.plateforme }));\n  (parLogement[source.logement] ??= []).push(...sejours);\n});\n\n// Checkout and checkin on the same day is not an overlap: DTEND is exclusive.\nconst conflits = [];\nfor (const [logement, sejours] of Object.entries(parLogement)) {\n  for (let i = 0; i < sejours.length; i++) {\n    for (let j = i + 1; j < sejours.length; j++) {\n      const [a, b] = [sejours[i], sejours[j]];\n      if (a.debut < b.fin && b.debut < a.fin) {\n        const cle = [logement, `${a.plateforme}:${a.debut}:${a.fin}`, `${b.plateforme}:${b.debut}:${b.fin}`].sort().join('|');\n        conflits.push({ cle, logement, premier: a, second: b });\n      }\n    }\n  }\n}\n\n// Remember alerted conflicts between production runs so the team is not alerted every two hours.\nconst memoire = $getWorkflowStaticData('global');\nmemoire.alertes ??= {};\nfor (const [cle, fin] of Object.entries(memoire.alertes)) if (fin <= aujourdHui) delete memoire.alertes[cle];\nconst nouveaux = conflits.filter((c) => !memoire.alertes[c.cle]);\nfor (const c of nouveaux) memoire.alertes[c.cle] = c.premier.fin > c.second.fin ? c.premier.fin : c.second.fin;\n\nif (nouveaux.length === 0 && erreurs.length === 0) return [];\n\nconst decrire = (s) => `${s.plateforme} du ${s.debut} au ${s.fin}`;\nconst lignes = nouveaux.map((c) => `${c.logement} : ${decrire(c.premier)} chevauche ${decrire(c.second)}`);\nconst texte = [\n  nouveaux.length ? `${nouveaux.length} double réservation(s) détectée(s) :` : 'Aucune nouvelle double réservation.',\n  ...lignes.map((l) => `- ${l}`),\n  ...(erreurs.length ? ['', 'Calendriers à vérifier :', ...erreurs.map((e) => `- ${e}`)] : []),\n].join('\\n');\nconst html = `<p>${texte.split('\\n').map(echapper).join('<br>')}</p>`;\n\nreturn [{ json: { sujet: nouveaux.length ? `Double réservation : ${nouveaux.map((c) => c.logement).join(', ')}` : 'Calendriers injoignables', texte, html, conflits: nouveaux, erreurs } }];\n\n// --- Helpers ---\n// Reads an iCalendar export (Airbnb, Booking, Abritel...) into { debut, fin, resume, uid } with ISO dates.\n// DTEND is exclusive: it is the checkout day.\nfunction lireIcal(texte) {\n  const lignes = String(texte).replace(/\\r?\\n[ \\t]/g, '').split(/\\r?\\n/);\n  const evenements = [];\n  let courant = null;\n  for (const ligne of lignes) {\n    if (ligne === 'BEGIN:VEVENT') courant = {};\n    else if (ligne === 'END:VEVENT') {\n      if (courant && courant.debut) {\n        courant.fin = courant.fin || DateTime.fromISO(courant.debut).plus({ days: 1 }).toISODate();\n        evenements.push(courant);\n      }\n      courant = null;\n    } else if (courant) {\n      const separateur = ligne.indexOf(':');\n      if (separateur < 0) continue;\n      const nom = ligne.slice(0, separateur).split(';')[0].toUpperCase();\n      const valeur = ligne.slice(separateur + 1).trim();\n      if (nom === 'DTSTART') courant.debut = dateIcal(valeur);\n      else if (nom === 'DTEND') courant.fin = dateIcal(valeur);\n      else if (nom === 'SUMMARY') courant.resume = valeur;\n      else if (nom === 'UID') courant.uid = valeur;\n    }\n  }\n  return evenements;\n}\n\n// Converts an iCalendar DATE or DATE-TIME value to an ISO date in Paris time.\nfunction dateIcal(valeur) {\n  const m = valeur.match(/^(\\d{4})(\\d{2})(\\d{2})(?:T(\\d{2})(\\d{2})(\\d{2})(Z)?)?$/);\n  if (!m) return null;\n  if (!m[4]) return `${m[1]}-${m[2]}-${m[3]}`;\n  const iso = `${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}:${m[6]}`;\n  const instant = m[7] ? DateTime.fromISO(`${iso}Z`) : DateTime.fromISO(iso, { zone: 'Europe/Paris' });\n  return instant.setZone('Europe/Paris').toISODate();\n}\n\n// A calendar answer is usable when the download worked and looks like iCalendar.\nfunction calendrierValide(item) {\n  return !item.json.error && typeof item.json.data === 'string' && item.json.data.includes('BEGIN:VCALENDAR');\n}\n\n// Reference day: the configured date when set (tests, replays), today otherwise.\nfunction jourDeReference(config) {\n  return config.date_reference\n    ? DateTime.fromISO(config.date_reference, { zone: 'Europe/Paris' })\n    : $today.setZone('Europe/Paris');\n}\n\nfunction echapper(texte) {\n  return String(texte ?? '').replace(/[&<>\"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;' })[c]);\n}\n"
+      },
+      "id": "56c4c0b5-cedb-4289-af5a-ec2d76645fff",
+      "name": "Détecter les chevauchements",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        960,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "974e50a2-90d3-4013-a41e-c38f4e1d310a",
+              "leftValue": "={{ $('Config').first().json.mode_test }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "b8ff9348-2a88-4342-acdc-38bba6105e35",
+      "name": "Mode test ?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1200,
+        100
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "3194e6a5-e61a-46d7-a5e5-0e57ffcc3c4f",
+      "name": "Aperçu sans envoi",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1440,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "fromEmail": "={{ $('Config').first().json.expediteur }}",
+        "toEmail": "={{ $('Config').first().json.destinataires }}",
+        "subject": "={{ $json.sujet }}",
+        "emailFormat": "both",
+        "text": "={{ $json.texte }}",
+        "html": "={{ $json.html }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "a1b18b94-7184-48e9-ae37-3a98eb7ffbb6",
+      "name": "Alerter l'équipe",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        1440,
+        200
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "content": "## Configuration\nTout ce qui change d'un client à l'autre est dans **Config**.\n\n`mode_test` à `true` : le workflow calcule tout et s'arrête sur **Aperçu sans envoi**, sans rien envoyer. Le passer à `false` une fois le résultat vérifié.\n\n`date_reference` vide = aujourd'hui. Une date (AAAA-MM-JJ) permet de rejouer un jour précis.",
+        "height": 300,
+        "width": 380,
+        "color": 7
+      },
+      "id": "1ba2c23f-859a-4869-a2a7-656835be3e19",
+      "name": "Note 1",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        160,
+        -320
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Détection\nDeux séjours d'un même logement qui se chevauchent, quelle que soit la plateforme. Un départ et une arrivée le même jour ne sont pas un chevauchement.\n\nChaque conflit n'est signalé qu'une fois (mémoire du workflow actif). Si une plateforme réexporte les dates importées d'une autre, ajoutez le texte de ces blocages dans `resumes_ignores`.",
+        "height": 280,
+        "width": 460,
+        "color": 7
+      },
+      "id": "8996a932-a265-4a98-aa21-4f08519755ad",
+      "name": "Note 2",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        880,
+        -300
+      ]
+    }
+  ],
+  "connections": {
+    "Toutes les 2 heures": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lancer à la main": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config": {
+      "main": [
+        [
+          {
+            "node": "Lister les calendriers",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lister les calendriers": {
+      "main": [
+        [
+          {
+            "node": "Télécharger le calendrier",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Télécharger le calendrier": {
+      "main": [
+        [
+          {
+            "node": "Détecter les chevauchements",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Détecter les chevauchements": {
+      "main": [
+        [
+          {
+            "node": "Mode test ?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mode test ?": {
+      "main": [
+        [
+          {
+            "node": "Aperçu sans envoi",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Alerter l'équipe",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Europe/Paris",
+    "saveManualExecutions": true
+  },
+  "pinData": {},
+  "tags": [
+    {
+      "name": "conciergerie"
+    },
+    {
+      "name": "calendriers"
+    }
+  ]
+}

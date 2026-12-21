@@ -1,0 +1,359 @@
+{
+  "name": "Conciergerie – Planning des ménages (chaque matin)",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 7
+            }
+          ]
+        }
+      },
+      "id": "d533979e-ffca-45ac-a0ff-4a0b7f6e7fd3",
+      "name": "Chaque matin à 7 h",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "852fc79b-5850-47a9-a930-5457ae7473b7",
+      "name": "Lancer à la main",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "manual",
+        "assignments": {
+          "assignments": [
+            {
+              "id": "4e6fe3bd-57f5-45f8-ad0b-256b88df2ce9",
+              "name": "calendriers",
+              "type": "array",
+              "value": "[\n  {\n    \"logement\": \"Studio Vieux-Port\",\n    \"plateforme\": \"Airbnb\",\n    \"url\": \"https://www.airbnb.fr/calendar/ical/A_REMPLACER.ics\"\n  },\n  {\n    \"logement\": \"Studio Vieux-Port\",\n    \"plateforme\": \"Booking\",\n    \"url\": \"https://admin.booking.com/hotel/hoteladmin/ical.html?t=A_REMPLACER\"\n  },\n  {\n    \"logement\": \"T2 Canebière\",\n    \"plateforme\": \"Airbnb\",\n    \"url\": \"https://www.airbnb.fr/calendar/ical/A_REMPLACER.ics\"\n  },\n  {\n    \"logement\": \"Loft Panier\",\n    \"plateforme\": \"Airbnb\",\n    \"url\": \"https://www.airbnb.fr/calendar/ical/A_REMPLACER.ics\"\n  }\n]"
+            },
+            {
+              "id": "ba369399-5dac-496c-ad6c-a8405c63aedf",
+              "name": "horizon_jours",
+              "type": "number",
+              "value": 7
+            },
+            {
+              "id": "d8217743-20e0-4f98-a519-34d925002045",
+              "name": "destinataires",
+              "type": "string",
+              "value": "equipe-menage@example.com"
+            },
+            {
+              "id": "5b9896eb-1e8c-4519-a6e1-3d654aed6e25",
+              "name": "expediteur",
+              "type": "string",
+              "value": "conciergerie@example.com"
+            },
+            {
+              "id": "92abd165-7fd6-4282-ac87-7e4fc91aa486",
+              "name": "mode_test",
+              "type": "boolean",
+              "value": true
+            },
+            {
+              "id": "b8ee427b-791a-4d2b-ae78-2aace7e4db2e",
+              "name": "date_reference",
+              "type": "string",
+              "value": ""
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "options": {}
+      },
+      "id": "b9622385-d1bd-4f85-a277-ddf1cbe64032",
+      "name": "Config",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        240,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "calendriers",
+        "options": {}
+      },
+      "id": "87bae216-3d12-413e-afc6-4bc59bbf09c3",
+      "name": "Lister les calendriers",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        480,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.url }}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "text"
+            }
+          },
+          "timeout": 15000
+        }
+      },
+      "id": "c5255f4f-781a-42a3-a6e3-c2eaaab4b635",
+      "name": "Télécharger le calendrier",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        720,
+        100
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Lists the cleanings of the coming days: one per checkout, flagged when guests arrive the same day.\nconst config = $('Config').first().json;\nconst jour = jourDeReference(config);\nconst debut = jour.toISODate();\nconst fin = jour.plus({ days: Number(config.horizon_jours) }).toISODate();\nconst sources = $('Lister les calendriers').all();\n\nconst sejoursParLogement = {};\nconst erreurs = [];\n$input.all().forEach((item, index) => {\n  const source = sources[index].json;\n  if (!calendrierValide(item)) {\n    erreurs.push(`${source.logement} (${source.plateforme}) : calendrier injoignable ou invalide`);\n    return;\n  }\n  (sejoursParLogement[source.logement] ??= []).push(...lireIcal(item.json.data));\n});\n\nconst menages = new Map();\nfor (const [logement, sejours] of Object.entries(sejoursParLogement)) {\n  for (const sejour of sejours) {\n    if (sejour.fin < debut || sejour.fin >= fin) continue;\n    const prochaineArrivee = sejours.map((s) => s.debut).filter((d) => d >= sejour.fin).sort()[0] ?? null;\n    // The same stay can appear in two synced calendars: one cleaning per home and day.\n    menages.set(`${logement}|${sejour.fin}`, {\n      date: sejour.fin,\n      logement,\n      prochaine_arrivee: prochaineArrivee,\n      rotation_meme_jour: prochaineArrivee === sejour.fin,\n    });\n  }\n}\nconst lignes = [...menages.values()].sort((a, b) => a.date.localeCompare(b.date) || a.logement.localeCompare(b.logement));\n\nconst jourLisible = (iso) => DateTime.fromISO(iso).setLocale('fr').toFormat('cccc d LLLL');\nconst periode = `du ${jourLisible(debut)} au ${jourLisible(jour.plus({ days: Number(config.horizon_jours) - 1 }).toISODate())}`;\nconst tableau = lignes.map((l) => [\n  jourLisible(l.date),\n  l.logement,\n  l.rotation_meme_jour ? 'Oui, arrivée le jour même' : 'Non',\n  l.prochaine_arrivee ? jourLisible(l.prochaine_arrivee) : 'Aucune prévue',\n]);\nconst texte = [\n  `Ménages ${periode} : ${lignes.length}`,\n  ...lignes.map((l) => `- ${jourLisible(l.date)} : ${l.logement}${l.rotation_meme_jour ? ' (ROTATION, voyageurs attendus le jour même)' : ''}`),\n  ...(erreurs.length ? ['', 'À vérifier :', ...erreurs.map((e) => `- ${e}`)] : []),\n].join('\\n');\nconst html = [\n  `<p>Ménages ${echapper(periode)} : <strong>${lignes.length}</strong></p>`,\n  lignes.length ? tableauHtml(['Date', 'Logement', 'Rotation', 'Prochaine arrivée'], tableau) : '<p>Aucun départ sur la période.</p>',\n  erreurs.length ? `<p><strong>À vérifier :</strong></p><ul>${erreurs.map((e) => `<li>${echapper(e)}</li>`).join('')}</ul>` : '',\n].join('\\n');\n\nreturn [{ json: { sujet: `Planning des ménages ${periode}`, texte, html, nb_menages: lignes.length, menages: lignes, erreurs } }];\n\n// --- Helpers ---\n// Reads an iCalendar export (Airbnb, Booking, Abritel...) into { debut, fin, resume, uid } with ISO dates.\n// DTEND is exclusive: it is the checkout day.\nfunction lireIcal(texte) {\n  const lignes = String(texte).replace(/\\r?\\n[ \\t]/g, '').split(/\\r?\\n/);\n  const evenements = [];\n  let courant = null;\n  for (const ligne of lignes) {\n    if (ligne === 'BEGIN:VEVENT') courant = {};\n    else if (ligne === 'END:VEVENT') {\n      if (courant && courant.debut) {\n        courant.fin = courant.fin || DateTime.fromISO(courant.debut).plus({ days: 1 }).toISODate();\n        evenements.push(courant);\n      }\n      courant = null;\n    } else if (courant) {\n      const separateur = ligne.indexOf(':');\n      if (separateur < 0) continue;\n      const nom = ligne.slice(0, separateur).split(';')[0].toUpperCase();\n      const valeur = ligne.slice(separateur + 1).trim();\n      if (nom === 'DTSTART') courant.debut = dateIcal(valeur);\n      else if (nom === 'DTEND') courant.fin = dateIcal(valeur);\n      else if (nom === 'SUMMARY') courant.resume = valeur;\n      else if (nom === 'UID') courant.uid = valeur;\n    }\n  }\n  return evenements;\n}\n\n// Converts an iCalendar DATE or DATE-TIME value to an ISO date in Paris time.\nfunction dateIcal(valeur) {\n  const m = valeur.match(/^(\\d{4})(\\d{2})(\\d{2})(?:T(\\d{2})(\\d{2})(\\d{2})(Z)?)?$/);\n  if (!m) return null;\n  if (!m[4]) return `${m[1]}-${m[2]}-${m[3]}`;\n  const iso = `${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}:${m[6]}`;\n  const instant = m[7] ? DateTime.fromISO(`${iso}Z`) : DateTime.fromISO(iso, { zone: 'Europe/Paris' });\n  return instant.setZone('Europe/Paris').toISODate();\n}\n\n// A calendar answer is usable when the download worked and looks like iCalendar.\nfunction calendrierValide(item) {\n  return !item.json.error && typeof item.json.data === 'string' && item.json.data.includes('BEGIN:VCALENDAR');\n}\n\n// Reference day: the configured date when set (tests, replays), today otherwise.\nfunction jourDeReference(config) {\n  return config.date_reference\n    ? DateTime.fromISO(config.date_reference, { zone: 'Europe/Paris' })\n    : $today.setZone('Europe/Paris');\n}\n\nfunction echapper(texte) {\n  return String(texte ?? '').replace(/[&<>\"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;' })[c]);\n}\n\nfunction tableauHtml(entetes, lignes) {\n  const tete = entetes.map((e) => `<th style=\"text-align:left;padding:4px 8px;border-bottom:1px solid #ccc\">${echapper(e)}</th>`).join('');\n  const corps = lignes\n    .map((l) => `<tr>${l.map((c) => `<td style=\"padding:4px 8px;border-bottom:1px solid #eee\">${echapper(c)}</td>`).join('')}</tr>`)\n    .join('');\n  return `<table style=\"border-collapse:collapse;font-family:sans-serif;font-size:14px\"><thead><tr>${tete}</tr></thead><tbody>${corps}</tbody></table>`;\n}\n"
+      },
+      "id": "092a3bde-8cca-42be-ac19-e9a4875ea8ba",
+      "name": "Calculer le planning des ménages",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        960,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "974e50a2-90d3-4013-a41e-c38f4e1d310a",
+              "leftValue": "={{ $('Config').first().json.mode_test }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "adbde732-b662-43d1-a27e-20c16ba42d51",
+      "name": "Mode test ?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1200,
+        100
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "1bb4e815-09ec-4e1a-a519-979cb1e47fd4",
+      "name": "Aperçu sans envoi",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1440,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "fromEmail": "={{ $('Config').first().json.expediteur }}",
+        "toEmail": "={{ $('Config').first().json.destinataires }}",
+        "subject": "={{ $json.sujet }}",
+        "emailFormat": "both",
+        "text": "={{ $json.texte }}",
+        "html": "={{ $json.html }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "d5a3c955-eecf-4d62-a9ab-9a95228bb8c7",
+      "name": "Envoyer le planning à l'équipe",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        1440,
+        200
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "content": "## Configuration\nTout ce qui change d'un client à l'autre est dans **Config**.\n\n`mode_test` à `true` : le workflow calcule tout et s'arrête sur **Aperçu sans envoi**, sans rien envoyer. Le passer à `false` une fois le résultat vérifié.\n\n`date_reference` vide = aujourd'hui. Une date (AAAA-MM-JJ) permet de rejouer un jour précis.",
+        "height": 300,
+        "width": 380,
+        "color": 7
+      },
+      "id": "c45f9f6e-214d-467e-ae88-c71976913ad3",
+      "name": "Note 1",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        160,
+        -320
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Lecture des calendriers\nUn lien iCal par logement et par plateforme (Airbnb, Booking, Abritel...). Un calendrier injoignable ne bloque pas les autres : il est signalé en bas de l'e-mail.",
+        "height": 180,
+        "width": 420,
+        "color": 7
+      },
+      "id": "bb1275ca-22cd-446e-afba-13f4ad80d6a6",
+      "name": "Note 2",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        440,
+        -200
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Planning\nUn ménage par départ dans les `horizon_jours` à venir. **Rotation** : de nouveaux voyageurs arrivent le jour même, le ménage doit être fait entre le départ et l'arrivée.",
+        "height": 180,
+        "width": 420,
+        "color": 7
+      },
+      "id": "b4804e55-7e24-47bb-a771-d820b643485b",
+      "name": "Note 3",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        920,
+        -200
+      ]
+    }
+  ],
+  "connections": {
+    "Chaque matin à 7 h": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lancer à la main": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config": {
+      "main": [
+        [
+          {
+            "node": "Lister les calendriers",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lister les calendriers": {
+      "main": [
+        [
+          {
+            "node": "Télécharger le calendrier",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Télécharger le calendrier": {
+      "main": [
+        [
+          {
+            "node": "Calculer le planning des ménages",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Calculer le planning des ménages": {
+      "main": [
+        [
+          {
+            "node": "Mode test ?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mode test ?": {
+      "main": [
+        [
+          {
+            "node": "Aperçu sans envoi",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Envoyer le planning à l'équipe",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Europe/Paris",
+    "saveManualExecutions": true
+  },
+  "pinData": {},
+  "tags": [
+    {
+      "name": "conciergerie"
+    },
+    {
+      "name": "ménage"
+    }
+  ]
+}

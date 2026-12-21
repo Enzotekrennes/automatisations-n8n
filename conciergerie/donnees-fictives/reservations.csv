@@ -1,0 +1,11 @@
+reference,logement,plateforme,voyageur,email,langue,arrivee,depart,adultes,enfants,montant_hebergement,frais_menage,commission_plateforme,statut,message_arrivee_envoye
+HMFICTIF3,Studio Vieux-Port,Airbnb,Claire Martin,claire.martin@example.com,fr,2027-03-17,2027-03-20,2,0,330,40,"49,50",confirmée,
+BKFICTIF4,T2 Canebière,Booking,John Smith,john.smith@example.org,en,2027-03-17,2027-03-21,2,1,480,50,72,confirmée,
+HMFICTIF5,Loft Panier,Airbnb,Paul Durand,paul.durand@example.com,fr,2027-03-17,2027-03-19,1,0,210,40,"31,50",confirmée,2027-03-14 10:00
+DIRFICTIF6,Studio Vieux-Port,Direct,Sophie Petit,sophie.petit[at]example,fr,2027-03-17,2027-03-18,1,0,95,40,0,confirmée,
+BKFICTIF7,Loft Panier,Booking,Lena Weber,lena.weber@example.de,de,2027-03-17,2027-03-20,2,0,300,40,45,annulée,
+HMFICTIF8,T2 Canebière,Airbnb,Hugo Moreau,hugo.moreau@example.com,fr,2027-03-18,2027-03-22,2,0,440,50,66,confirmée,
+HMFICTIF1,Studio Vieux-Port,Airbnb,Marc Laurent,marc.laurent@example.com,fr,2027-01-30,2027-02-03,2,0,400,40,60,confirmée,2027-01-28 10:00
+BKFICTIF2,Studio Vieux-Port,Booking,Anna Rossi,anna.rossi@example.it,en,2027-02-10,2027-02-14,2,2,520,40,78,confirmée,2027-02-08 10:00
+DIRFICTIF9,T2 Canebière,Direct,Famille Girard,girard@example.fr,fr,2027-02-20,2027-03-02,3,0,1000,50,0,confirmée,2027-02-18 10:00
+HMFICTIF10,T2 Canebière,Airbnb,Léa Fontaine,lea.fontaine@example.com,fr,2027-02-05,2027-02-07,2,0,220,50,33,annulée,

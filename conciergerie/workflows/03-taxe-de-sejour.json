@@ -1,0 +1,402 @@
+{
+  "name": "Conciergerie – Taxe de séjour du mois (le 2 de chaque mois)",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "months",
+              "triggerAtDayOfMonth": 2,
+              "triggerAtHour": 8
+            }
+          ]
+        }
+      },
+      "id": "69bb6aee-e41b-4101-a1ac-ba5e2bd7eb7d",
+      "name": "Le 2 du mois à 8 h",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        100
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "381f19cf-4016-4c58-ad77-405b419ae24d",
+      "name": "Lancer à la main",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "manual",
+        "assignments": {
+          "assignments": [
+            {
+              "id": "d6a141ad-feb8-43f1-aa17-95c912675254",
+              "name": "url_google_sheet",
+              "type": "string",
+              "value": "https://docs.google.com/spreadsheets/d/A_REMPLACER"
+            },
+            {
+              "id": "c6487872-ec42-4ee1-ab7f-22d581809045",
+              "name": "mois",
+              "type": "string",
+              "value": ""
+            },
+            {
+              "id": "b72fdddb-2f06-4353-a22b-875c8497021b",
+              "name": "logements",
+              "type": "array",
+              "value": "[\n  {\n    \"nom\": \"Studio Vieux-Port\",\n    \"commune\": \"Marseille\",\n    \"classement\": \"non classé\",\n    \"taux_non_classe_pct\": 5,\n    \"plafond_par_personne_par_nuit\": 4.6,\n    \"taxe_additionnelle_pct\": 10\n  },\n  {\n    \"nom\": \"T2 Canebière\",\n    \"commune\": \"Marseille\",\n    \"classement\": \"classé\",\n    \"tarif_par_personne_par_nuit\": 1.5,\n    \"taxe_additionnelle_pct\": 10\n  },\n  {\n    \"nom\": \"Loft Panier\",\n    \"commune\": \"Marseille\",\n    \"classement\": \"classé\",\n    \"tarif_par_personne_par_nuit\": 1,\n    \"taxe_additionnelle_pct\": 10\n  }\n]"
+            },
+            {
+              "id": "376c7a88-20f1-4ed8-a557-324fbd6a8f4c",
+              "name": "plateformes_collectrices",
+              "type": "array",
+              "value": "[\n  \"Airbnb\"\n]"
+            },
+            {
+              "id": "d8217743-20e0-4f98-a519-34d925002045",
+              "name": "destinataires",
+              "type": "string",
+              "value": "gestion@example.com"
+            },
+            {
+              "id": "5b9896eb-1e8c-4519-a6e1-3d654aed6e25",
+              "name": "expediteur",
+              "type": "string",
+              "value": "conciergerie@example.com"
+            },
+            {
+              "id": "92abd165-7fd6-4282-ac87-7e4fc91aa486",
+              "name": "mode_test",
+              "type": "boolean",
+              "value": true
+            },
+            {
+              "id": "b8ee427b-791a-4d2b-ae78-2aace7e4db2e",
+              "name": "date_reference",
+              "type": "string",
+              "value": ""
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "options": {}
+      },
+      "id": "ceb39995-9d8c-43ee-ad39-1b4a4105ab4f",
+      "name": "Config",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        240,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "mode": "url",
+          "value": "={{ $('Config').first().json.url_google_sheet }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Réservations"
+        },
+        "options": {}
+      },
+      "id": "9bd4a334-a080-4014-a32b-0057460b1706",
+      "name": "Lire les réservations",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        480,
+        200
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// Computes the tourist tax of the month, stay by stay, from the rates set for each home.\n// Rates are not built in: each commune votes its own, so they live in Config.\nconst config = $('Config').first().json;\nconst mois = moisTraite(config);\nconst regles = Object.fromEntries(config.logements.map((l) => [l.nom, l]));\nconst collectrices = config.plateformes_collectrices.map((p) => p.toLowerCase());\n\nconst lignes = [];\nfor (const { json: r } of $input.all()) {\n  const arrivee = dateIso(r.arrivee);\n  const depart = dateIso(r.depart);\n  if (!arrivee || !depart || estAnnulee(r.statut)) continue;\n  const nuits = nuitsEntre(arrivee, depart, mois.debut, mois.fin);\n  if (nuits === 0) continue;\n\n  const base = { reference: r.reference, logement: r.logement, plateforme: r.plateforme, arrivee, depart, nuits_du_mois: nuits };\n  const regle = regles[r.logement];\n  const adultes = nombre(r.adultes);\n  const occupants = adultes + (nombre(r.enfants) || 0);\n  const totalNuits = nuitsEntre(arrivee, depart, arrivee, depart);\n  const prixNuit = nombre(r.montant_hebergement) / totalNuits;\n  if (!regle || !(adultes > 0) || !(prixNuit >= 0)) {\n    lignes.push({ ...base, taxe: 0, collectee_par: '', commentaire: !regle ? 'logement sans tarif dans la configuration' : 'nombre de voyageurs ou montant invalide' });\n    continue;\n  }\n\n  // Classified homes: a fixed rate per adult and night. Unclassified: a percentage of the\n  // price per occupant and night, capped. Minors are exempt but count as occupants.\n  const tarif = regle.classement === 'classé'\n    ? nombre(regle.tarif_par_personne_par_nuit)\n    : Math.min((prixNuit / occupants) * (nombre(regle.taux_non_classe_pct) / 100), nombre(regle.plafond_par_personne_par_nuit));\n  const taxe = arrondi(tarif * adultes * nuits * (1 + (nombre(regle.taxe_additionnelle_pct) || 0) / 100));\n  lignes.push({\n    ...base,\n    personnes_taxees: adultes,\n    tarif_par_personne_par_nuit: arrondi(tarif),\n    taxe,\n    collectee_par: collectrices.includes(String(r.plateforme).toLowerCase()) ? 'plateforme' : 'conciergerie',\n    commentaire: '',\n  });\n}\n\nif (lignes.length === 0) lignes.push({ reference: '', logement: '', taxe: 0, collectee_par: '', commentaire: `Aucune nuitée en ${mois.libelle}` });\nreturn lignes.map((ligne) => ({ json: ligne }));\n\n// --- Helpers ---\n// Reference day: the configured date when set (tests, replays), today otherwise.\nfunction jourDeReference(config) {\n  return config.date_reference\n    ? DateTime.fromISO(config.date_reference, { zone: 'Europe/Paris' })\n    : $today.setZone('Europe/Paris');\n}\n\n// Spreadsheet cells come back as text: accepts \"1 234,50\", \"1234.5\" or a number.\nfunction nombre(valeur) {\n  if (typeof valeur === 'number') return valeur;\n  const texte = String(valeur ?? '').replace(/\\s/g, '').replace(',', '.');\n  return texte === '' ? NaN : Number(texte);\n}\n\n// Accepts 2027-03-17 or 17/03/2027 and returns an ISO date, or null.\nfunction dateIso(valeur) {\n  const texte = String(valeur ?? '').trim();\n  const francaise = texte.match(/^(\\d{2})\\/(\\d{2})\\/(\\d{4})$/);\n  const iso = francaise ? `${francaise[3]}-${francaise[2]}-${francaise[1]}` : texte.slice(0, 10);\n  return DateTime.fromISO(iso).isValid ? iso : null;\n}\n\nfunction estAnnulee(statut) {\n  return /annul|cancel/i.test(String(statut ?? ''));\n}\n\nfunction arrondi(montant) {\n  return Math.round(montant * 100) / 100;\n}\n\n// Nights of a stay that fall inside [debut, fin), both ISO dates, fin exclusive.\nfunction nuitsEntre(arrivee, depart, debut, fin) {\n  const de = arrivee > debut ? arrivee : debut;\n  const a = depart < fin ? depart : fin;\n  return a > de ? DateTime.fromISO(a).diff(DateTime.fromISO(de), 'days').days : 0;\n}\n\n// Month to report on: the configured \"AAAA-MM\" when set, the previous month otherwise.\nfunction moisTraite(config) {\n  const debut = config.mois\n    ? DateTime.fromISO(`${config.mois}-01`, { zone: 'Europe/Paris' })\n    : jourDeReference(config).startOf('month').minus({ months: 1 });\n  return {\n    debut: debut.toISODate(),\n    fin: debut.plus({ months: 1 }).toISODate(),\n    libelle: debut.setLocale('fr').toFormat('LLLL yyyy'),\n    code: debut.toFormat('yyyy-MM'),\n    jours: debut.daysInMonth,\n  };\n}\n"
+      },
+      "id": "bf225292-54be-4594-aa56-1a986f0a0b03",
+      "name": "Calculer la taxe par réservation",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "options": {
+          "fileName": "=taxe-de-sejour-{{ $('Config').first().json.mois || $now.minus({ months: 1 }).toFormat('yyyy-MM') }}.csv"
+        }
+      },
+      "id": "9a9f70ce-4a3e-411f-a541-5f22e2eeaf8d",
+      "name": "Créer le fichier CSV",
+      "type": "n8n-nodes-base.convertToFile",
+      "typeVersion": 1.1,
+      "position": [
+        960,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Writes the summary e-mail of the month and keeps the CSV file built by the previous node.\nconst config = $('Config').first().json;\nconst mois = moisTraite(config);\nconst lignes = $('Calculer la taxe par réservation').all().map((i) => i.json);\nconst somme = (filtre) => arrondi(lignes.filter(filtre).reduce((total, l) => total + l.taxe, 0));\nconst aReverser = somme((l) => l.collectee_par === 'conciergerie');\nconst parPlateforme = somme((l) => l.collectee_par === 'plateforme');\nconst aVerifier = lignes.filter((l) => l.commentaire && l.reference);\n\nconst parLogement = {};\nfor (const l of lignes.filter((l) => l.collectee_par === 'conciergerie')) parLogement[l.logement] = arrondi((parLogement[l.logement] ?? 0) + l.taxe);\n\nconst texte = [\n  `Taxe de séjour de ${mois.libelle}`,\n  `À reverser par la conciergerie : ${euros(aReverser)}`,\n  `Déjà collectée par les plateformes : ${euros(parPlateforme)}`,\n  ...Object.entries(parLogement).map(([logement, montant]) => `- ${logement} : ${euros(montant)}`),\n  ...(aVerifier.length ? ['', 'À vérifier :', ...aVerifier.map((l) => `- ${l.reference} : ${l.commentaire}`)] : []),\n  '',\n  'Le détail par réservation est joint au format CSV.',\n].join('\\n');\nconst html = [\n  `<p>Taxe de séjour de <strong>${echapper(mois.libelle)}</strong></p>`,\n  `<p>À reverser par la conciergerie : <strong>${euros(aReverser)}</strong><br>Déjà collectée par les plateformes : ${euros(parPlateforme)}</p>`,\n  tableauHtml(['Logement', 'À reverser'], Object.entries(parLogement).map(([logement, montant]) => [logement, euros(montant)])),\n  aVerifier.length ? `<p><strong>À vérifier :</strong></p><ul>${aVerifier.map((l) => `<li>${echapper(l.reference)} : ${echapper(l.commentaire)}</li>`).join('')}</ul>` : '',\n  '<p>Le détail par réservation est joint au format CSV.</p>',\n].join('\\n');\n\nreturn [{\n  json: { sujet: `Taxe de séjour de ${mois.libelle}`, texte, html, a_reverser: aReverser, collectee_par_plateformes: parPlateforme, par_logement: parLogement },\n  binary: $input.first().binary,\n}];\n\n// --- Helpers ---\n// Reference day: the configured date when set (tests, replays), today otherwise.\nfunction jourDeReference(config) {\n  return config.date_reference\n    ? DateTime.fromISO(config.date_reference, { zone: 'Europe/Paris' })\n    : $today.setZone('Europe/Paris');\n}\n\nfunction euros(montant) {\n  return montant.toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' });\n}\n\nfunction arrondi(montant) {\n  return Math.round(montant * 100) / 100;\n}\n\nfunction echapper(texte) {\n  return String(texte ?? '').replace(/[&<>\"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;' })[c]);\n}\n\nfunction tableauHtml(entetes, lignes) {\n  const tete = entetes.map((e) => `<th style=\"text-align:left;padding:4px 8px;border-bottom:1px solid #ccc\">${echapper(e)}</th>`).join('');\n  const corps = lignes\n    .map((l) => `<tr>${l.map((c) => `<td style=\"padding:4px 8px;border-bottom:1px solid #eee\">${echapper(c)}</td>`).join('')}</tr>`)\n    .join('');\n  return `<table style=\"border-collapse:collapse;font-family:sans-serif;font-size:14px\"><thead><tr>${tete}</tr></thead><tbody>${corps}</tbody></table>`;\n}\n\n// Month to report on: the configured \"AAAA-MM\" when set, the previous month otherwise.\nfunction moisTraite(config) {\n  const debut = config.mois\n    ? DateTime.fromISO(`${config.mois}-01`, { zone: 'Europe/Paris' })\n    : jourDeReference(config).startOf('month').minus({ months: 1 });\n  return {\n    debut: debut.toISODate(),\n    fin: debut.plus({ months: 1 }).toISODate(),\n    libelle: debut.setLocale('fr').toFormat('LLLL yyyy'),\n    code: debut.toFormat('yyyy-MM'),\n    jours: debut.daysInMonth,\n  };\n}\n"
+      },
+      "id": "4c864f28-7d3b-4589-ace3-52dbade70cae",
+      "name": "Rédiger le récapitulatif",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1200,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "974e50a2-90d3-4013-a41e-c38f4e1d310a",
+              "leftValue": "={{ $('Config').first().json.mode_test }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "b739c41c-bf19-4494-af14-87a74071c4ce",
+      "name": "Mode test ?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1440,
+        200
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "36ec47f5-3fc1-4cb8-a1c1-a1001a895011",
+      "name": "Aperçu sans envoi",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1680,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "fromEmail": "={{ $('Config').first().json.expediteur }}",
+        "toEmail": "={{ $('Config').first().json.destinataires }}",
+        "subject": "={{ $json.sujet }}",
+        "emailFormat": "both",
+        "text": "={{ $json.texte }}",
+        "html": "={{ $json.html }}",
+        "options": {
+          "fileAttachments": "data",
+          "appendAttribution": false
+        }
+      },
+      "id": "2f8e7588-7268-4506-ab0a-6d60edec7aa2",
+      "name": "Envoyer le récapitulatif",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        1680,
+        300
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "content": "## Configuration\nTout ce qui change d'un client à l'autre est dans **Config**.\n\n`mode_test` à `true` : le workflow calcule tout et s'arrête sur **Aperçu sans envoi**, sans rien envoyer. Le passer à `false` une fois le résultat vérifié.\n\n`date_reference` vide = aujourd'hui. Une date (AAAA-MM-JJ) permet de rejouer un jour précis.\n\n`mois` vide = le mois précédent. Sinon AAAA-MM.",
+        "height": 320,
+        "width": 380,
+        "color": 7
+      },
+      "id": "68ce8c7e-07c7-4054-afb2-076790e7a751",
+      "name": "Note 1",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        160,
+        -340
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Tarifs\nLes tarifs sont votés par chaque commune : ceux de **Config** sont des exemples à remplacer par la délibération de la commune du logement.\n\n**Classé** : tarif fixe par adulte et par nuit.\n**Non classé** : pourcentage du prix par occupant et par nuit, plafonné.\nLes mineurs sont exonérés. La taxe additionnelle (départementale, régionale) s'ajoute en pourcentage.",
+        "height": 320,
+        "width": 440,
+        "color": 7
+      },
+      "id": "03d1566d-f6ac-4b14-aa44-d48ad969ada3",
+      "name": "Note 2",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        580,
+        -360
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Plateformes\nLes réservations des `plateformes_collectrices` sont comptées à part : la plateforme a déjà collecté et reversé la taxe. Un séjour à cheval sur deux mois est réparti au prorata des nuits.",
+        "height": 200,
+        "width": 420,
+        "color": 7
+      },
+      "id": "1ac49c12-67c6-44f9-af45-cc261c0f4080",
+      "name": "Note 3",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1100,
+        -220
+      ]
+    }
+  ],
+  "connections": {
+    "Le 2 du mois à 8 h": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lancer à la main": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config": {
+      "main": [
+        [
+          {
+            "node": "Lire les réservations",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lire les réservations": {
+      "main": [
+        [
+          {
+            "node": "Calculer la taxe par réservation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Calculer la taxe par réservation": {
+      "main": [
+        [
+          {
+            "node": "Créer le fichier CSV",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Créer le fichier CSV": {
+      "main": [
+        [
+          {
+            "node": "Rédiger le récapitulatif",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Rédiger le récapitulatif": {
+      "main": [
+        [
+          {
+            "node": "Mode test ?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mode test ?": {
+      "main": [
+        [
+          {
+            "node": "Aperçu sans envoi",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Envoyer le récapitulatif",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Europe/Paris",
+    "saveManualExecutions": true,
+    "saveDataSuccessExecution": "none"
+  },
+  "pinData": {},
+  "tags": [
+    {
+      "name": "conciergerie"
+    },
+    {
+      "name": "comptabilité"
+    }
+  ]
+}

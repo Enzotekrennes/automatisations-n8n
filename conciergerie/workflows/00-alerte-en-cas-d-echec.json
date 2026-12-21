@@ -1,0 +1,124 @@
+{
+  "name": "Conciergerie – Alerte en cas d'échec",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "78bca2b7-c049-4d52-a815-9a9ac6f347c5",
+      "name": "Quand un workflow échoue",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "manual",
+        "assignments": {
+          "assignments": [
+            {
+              "id": "d8217743-20e0-4f98-a519-34d925002045",
+              "name": "destinataires",
+              "type": "string",
+              "value": "admin@example.com"
+            },
+            {
+              "id": "5b9896eb-1e8c-4519-a6e1-3d654aed6e25",
+              "name": "expediteur",
+              "type": "string",
+              "value": "conciergerie@example.com"
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "options": {}
+      },
+      "id": "25ecca04-dc0c-430d-a2e5-e4e73fb0ad2d",
+      "name": "Config",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        240,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "fromEmail": "={{ $('Config').first().json.expediteur }}",
+        "toEmail": "={{ $json.destinataires }}",
+        "subject": "=Échec du workflow {{ $('Quand un workflow échoue').first().json.workflow.name }}",
+        "emailFormat": "text",
+        "text": "=Le workflow « {{ $('Quand un workflow échoue').first().json.workflow.name }} » a échoué.\n\nÉtape : {{ $('Quand un workflow échoue').first().json.execution.lastNodeExecuted }}\nErreur : {{ $('Quand un workflow échoue').first().json.execution.error.message }}\nExécution : {{ $('Quand un workflow échoue').first().json.execution.url }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "2ffbe3bb-c1bf-47e3-aabc-0d018d9a252f",
+      "name": "Prévenir l'administrateur",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        480,
+        100
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "content": "## Workflow d'erreur\nÀ sélectionner dans **Settings > Error workflow** de chacun des autres workflows : tout échec envoie un e-mail à l'administrateur avec l'étape et le lien vers l'exécution.",
+        "height": 180,
+        "width": 420,
+        "color": 7
+      },
+      "id": "478a6b82-0118-4826-a754-91e76d6f1c32",
+      "name": "Note 1",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        160,
+        -220
+      ]
+    }
+  ],
+  "connections": {
+    "Quand un workflow échoue": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config": {
+      "main": [
+        [
+          {
+            "node": "Prévenir l'administrateur",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Europe/Paris",
+    "saveManualExecutions": true
+  },
+  "pinData": {},
+  "tags": [
+    {
+      "name": "conciergerie"
+    },
+    {
+      "name": "supervision"
+    }
+  ]
+}

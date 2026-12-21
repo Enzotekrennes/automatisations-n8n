@@ -1,0 +1,375 @@
+{
+  "name": "Conciergerie – Relevé mensuel des propriétaires (le 3 de chaque mois)",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "months",
+              "triggerAtDayOfMonth": 3,
+              "triggerAtHour": 9
+            }
+          ]
+        }
+      },
+      "id": "efb18f0c-03f1-4ad7-a340-fbb0c59c837c",
+      "name": "Le 3 du mois à 9 h",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        100
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "e764b4a0-0328-469a-ac7c-f597be2e4253",
+      "name": "Lancer à la main",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "manual",
+        "assignments": {
+          "assignments": [
+            {
+              "id": "d6a141ad-feb8-43f1-aa17-95c912675254",
+              "name": "url_google_sheet",
+              "type": "string",
+              "value": "https://docs.google.com/spreadsheets/d/A_REMPLACER"
+            },
+            {
+              "id": "c6487872-ec42-4ee1-ab7f-22d581809045",
+              "name": "mois",
+              "type": "string",
+              "value": ""
+            },
+            {
+              "id": "e67027db-a195-4c95-ae67-c0ab581c654e",
+              "name": "proprietaires",
+              "type": "array",
+              "value": "[\n  {\n    \"logement\": \"Studio Vieux-Port\",\n    \"proprietaire\": \"Mme Bernard\",\n    \"email\": \"proprietaire.studio@example.com\",\n    \"commission_pct\": 20\n  },\n  {\n    \"logement\": \"T2 Canebière\",\n    \"proprietaire\": \"M. Leroy\",\n    \"email\": \"proprietaire.t2@example.com\",\n    \"commission_pct\": 20\n  },\n  {\n    \"logement\": \"Loft Panier\",\n    \"proprietaire\": \"SCI du Panier\",\n    \"email\": \"proprietaire.loft@example.com\",\n    \"commission_pct\": 18\n  }\n]"
+            },
+            {
+              "id": "f137ca28-fbd4-44cc-a09c-39d1ccbe8c9e",
+              "name": "copie_a",
+              "type": "string",
+              "value": "gestion@example.com"
+            },
+            {
+              "id": "7eb8b039-3ef7-42ff-a9e3-52a60b534bb5",
+              "name": "signature",
+              "type": "string",
+              "value": "L'équipe de la conciergerie"
+            },
+            {
+              "id": "5b9896eb-1e8c-4519-a6e1-3d654aed6e25",
+              "name": "expediteur",
+              "type": "string",
+              "value": "conciergerie@example.com"
+            },
+            {
+              "id": "92abd165-7fd6-4282-ac87-7e4fc91aa486",
+              "name": "mode_test",
+              "type": "boolean",
+              "value": true
+            },
+            {
+              "id": "b8ee427b-791a-4d2b-ae78-2aace7e4db2e",
+              "name": "date_reference",
+              "type": "string",
+              "value": ""
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "options": {}
+      },
+      "id": "d1a190d9-fe8a-49bf-a931-ceac0e60f808",
+      "name": "Config",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        240,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "mode": "url",
+          "value": "={{ $('Config').first().json.url_google_sheet }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Réservations"
+        },
+        "options": {}
+      },
+      "id": "116fa6c7-6e6a-4844-a14a-b0a78a4764c0",
+      "name": "Lire les réservations",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        480,
+        200
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "mode": "url",
+          "value": "={{ $('Config').first().json.url_google_sheet }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Dépenses"
+        },
+        "options": {}
+      },
+      "id": "f70b2edf-b08d-44d1-afd0-fb42fa293b38",
+      "name": "Lire les dépenses",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        720,
+        200
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// Builds each owner's monthly statement: rent earned in the month, fees, expenses, amount due.\n// Stays crossing two months are split by nights, so each month gets its own share.\nconst config = $('Config').first().json;\nconst mois = moisTraite(config);\nconst reservations = $('Lire les réservations').all().map((i) => i.json);\nconst depenses = $('Lire les dépenses').all().map((i) => i.json);\n\nconst releves = [];\nfor (const proprietaire of config.proprietaires) {\n  const sejours = [];\n  for (const r of reservations) {\n    const arrivee = dateIso(r.arrivee);\n    const depart = dateIso(r.depart);\n    if (r.logement !== proprietaire.logement || !arrivee || !depart || estAnnulee(r.statut)) continue;\n    const nuits = nuitsEntre(arrivee, depart, mois.debut, mois.fin);\n    if (nuits === 0) continue;\n    const part = nuits / nuitsEntre(arrivee, depart, arrivee, depart);\n    sejours.push({\n      reference: r.reference,\n      plateforme: r.plateforme,\n      arrivee,\n      depart,\n      nuits,\n      hebergement: arrondi(nombre(r.montant_hebergement) * part),\n      commission_plateforme: arrondi((nombre(r.commission_plateforme) || 0) * part),\n    });\n  }\n  const frais = depenses\n    .filter((d) => d.logement === proprietaire.logement && dateIso(d.date) >= mois.debut && dateIso(d.date) < mois.fin)\n    .map((d) => ({ date: dateIso(d.date), libelle: d.libelle, montant: nombre(d.montant) }));\n\n  const total = (liste, champ) => arrondi(liste.reduce((s, x) => s + x[champ], 0));\n  const nuits = sejours.reduce((s, x) => s + x.nuits, 0);\n  const hebergement = total(sejours, 'hebergement');\n  const commissionsPlateformes = total(sejours, 'commission_plateforme');\n  const revenuNet = arrondi(hebergement - commissionsPlateformes);\n  const commissionConciergerie = arrondi(revenuNet * nombre(proprietaire.commission_pct) / 100);\n  const totalDepenses = total(frais, 'montant');\n  const aVerser = arrondi(revenuNet - commissionConciergerie - totalDepenses);\n\n  const resume = [\n    ['Nuits louées', `${nuits} sur ${mois.jours} (${Math.round((nuits / mois.jours) * 100)} %)`],\n    ['Loyers du mois', euros(hebergement)],\n    ['Commissions des plateformes', `- ${euros(commissionsPlateformes)}`],\n    [`Commission de gestion (${proprietaire.commission_pct} %)`, `- ${euros(commissionConciergerie)}`],\n    ['Dépenses avancées', `- ${euros(totalDepenses)}`],\n    [aVerser >= 0 ? 'Montant à vous verser' : 'Montant restant à votre charge', euros(Math.abs(aVerser))],\n  ];\n  const html = [\n    `<p>Bonjour ${echapper(proprietaire.proprietaire)},</p>`,\n    `<p>Voici le relevé de <strong>${echapper(proprietaire.logement)}</strong> pour ${echapper(mois.libelle)}.</p>`,\n    tableauHtml(['', 'Montant'], resume),\n    sejours.length\n      ? `<p><strong>Séjours</strong></p>${tableauHtml(['Arrivée', 'Départ', 'Plateforme', 'Nuits du mois', 'Loyer'], sejours.map((s) => [s.arrivee, s.depart, s.plateforme, s.nuits, euros(s.hebergement)]))}`\n      : '<p>Aucune nuit louée ce mois-ci.</p>',\n    frais.length ? `<p><strong>Dépenses</strong></p>${tableauHtml(['Date', 'Libellé', 'Montant'], frais.map((f) => [f.date, f.libelle, euros(f.montant)]))}` : '',\n    `<p>${echapper(config.signature)}</p>`,\n  ].join('\\n');\n  const texte = [\n    `Bonjour ${proprietaire.proprietaire},`,\n    '',\n    `Relevé de ${proprietaire.logement} pour ${mois.libelle} :`,\n    ...resume.map(([libelle, valeur]) => `- ${libelle} : ${valeur}`),\n    ...frais.map((f) => `  Dépense du ${f.date} : ${f.libelle}, ${euros(f.montant)}`),\n    '',\n    config.signature,\n  ].join('\\n');\n\n  releves.push({\n    json: {\n      email: proprietaire.email,\n      sujet: `Relevé de ${proprietaire.logement}, ${mois.libelle}`,\n      texte,\n      html,\n      logement: proprietaire.logement,\n      nuits,\n      loyers: hebergement,\n      commissions_plateformes: commissionsPlateformes,\n      commission_conciergerie: commissionConciergerie,\n      depenses: totalDepenses,\n      a_verser: aVerser,\n    },\n  });\n}\nreturn releves;\n\n// --- Helpers ---\n// Reference day: the configured date when set (tests, replays), today otherwise.\nfunction jourDeReference(config) {\n  return config.date_reference\n    ? DateTime.fromISO(config.date_reference, { zone: 'Europe/Paris' })\n    : $today.setZone('Europe/Paris');\n}\n\n// Spreadsheet cells come back as text: accepts \"1 234,50\", \"1234.5\" or a number.\nfunction nombre(valeur) {\n  if (typeof valeur === 'number') return valeur;\n  const texte = String(valeur ?? '').replace(/\\s/g, '').replace(',', '.');\n  return texte === '' ? NaN : Number(texte);\n}\n\n// Accepts 2027-03-17 or 17/03/2027 and returns an ISO date, or null.\nfunction dateIso(valeur) {\n  const texte = String(valeur ?? '').trim();\n  const francaise = texte.match(/^(\\d{2})\\/(\\d{2})\\/(\\d{4})$/);\n  const iso = francaise ? `${francaise[3]}-${francaise[2]}-${francaise[1]}` : texte.slice(0, 10);\n  return DateTime.fromISO(iso).isValid ? iso : null;\n}\n\nfunction estAnnulee(statut) {\n  return /annul|cancel/i.test(String(statut ?? ''));\n}\n\nfunction euros(montant) {\n  return montant.toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' });\n}\n\nfunction arrondi(montant) {\n  return Math.round(montant * 100) / 100;\n}\n\nfunction echapper(texte) {\n  return String(texte ?? '').replace(/[&<>\"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;' })[c]);\n}\n\nfunction tableauHtml(entetes, lignes) {\n  const tete = entetes.map((e) => `<th style=\"text-align:left;padding:4px 8px;border-bottom:1px solid #ccc\">${echapper(e)}</th>`).join('');\n  const corps = lignes\n    .map((l) => `<tr>${l.map((c) => `<td style=\"padding:4px 8px;border-bottom:1px solid #eee\">${echapper(c)}</td>`).join('')}</tr>`)\n    .join('');\n  return `<table style=\"border-collapse:collapse;font-family:sans-serif;font-size:14px\"><thead><tr>${tete}</tr></thead><tbody>${corps}</tbody></table>`;\n}\n\n// Nights of a stay that fall inside [debut, fin), both ISO dates, fin exclusive.\nfunction nuitsEntre(arrivee, depart, debut, fin) {\n  const de = arrivee > debut ? arrivee : debut;\n  const a = depart < fin ? depart : fin;\n  return a > de ? DateTime.fromISO(a).diff(DateTime.fromISO(de), 'days').days : 0;\n}\n\n// Month to report on: the configured \"AAAA-MM\" when set, the previous month otherwise.\nfunction moisTraite(config) {\n  const debut = config.mois\n    ? DateTime.fromISO(`${config.mois}-01`, { zone: 'Europe/Paris' })\n    : jourDeReference(config).startOf('month').minus({ months: 1 });\n  return {\n    debut: debut.toISODate(),\n    fin: debut.plus({ months: 1 }).toISODate(),\n    libelle: debut.setLocale('fr').toFormat('LLLL yyyy'),\n    code: debut.toFormat('yyyy-MM'),\n    jours: debut.daysInMonth,\n  };\n}\n"
+      },
+      "id": "02466795-b9c0-4432-aa4e-7b9c02b3703e",
+      "name": "Calculer les relevés",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        960,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "974e50a2-90d3-4013-a41e-c38f4e1d310a",
+              "leftValue": "={{ $('Config').first().json.mode_test }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "4fa2cf6f-9f12-40e7-a969-188a989b831e",
+      "name": "Mode test ?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1200,
+        200
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "22c3ec71-c95d-48e5-a150-17d62e56777f",
+      "name": "Aperçu sans envoi",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1440,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "fromEmail": "={{ $('Config').first().json.expediteur }}",
+        "toEmail": "={{ $json.email }}",
+        "subject": "={{ $json.sujet }}",
+        "emailFormat": "both",
+        "text": "={{ $json.texte }}",
+        "html": "={{ $json.html }}",
+        "options": {
+          "ccEmail": "={{ $('Config').first().json.copie_a }}",
+          "appendAttribution": false
+        }
+      },
+      "id": "7d923dff-f1b8-4d45-ab19-b4f1ed7d331f",
+      "name": "Envoyer le relevé au propriétaire",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        1440,
+        300
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "content": "## Configuration\nTout ce qui change d'un client à l'autre est dans **Config**.\n\n`mode_test` à `true` : le workflow calcule tout et s'arrête sur **Aperçu sans envoi**, sans rien envoyer. Le passer à `false` une fois le résultat vérifié.\n\n`date_reference` vide = aujourd'hui. Une date (AAAA-MM-JJ) permet de rejouer un jour précis.\n\n`mois` vide = le mois précédent. Sinon AAAA-MM.",
+        "height": 320,
+        "width": 380,
+        "color": 7
+      },
+      "id": "50bc3c01-476a-4b9f-a6a6-d7591d3630fb",
+      "name": "Note 1",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        160,
+        -340
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Calcul\nLoyers du mois au prorata des nuits, moins les commissions des plateformes, moins la commission de gestion (sur le net), moins les dépenses avancées de l'onglet **Dépenses**. Un montant négatif est présenté comme restant à la charge du propriétaire.",
+        "height": 220,
+        "width": 440,
+        "color": 7
+      },
+      "id": "078765ac-f96c-4bba-aa1e-f52d61cd85e8",
+      "name": "Note 2",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        700,
+        -240
+      ]
+    }
+  ],
+  "connections": {
+    "Le 3 du mois à 9 h": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lancer à la main": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config": {
+      "main": [
+        [
+          {
+            "node": "Lire les réservations",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lire les réservations": {
+      "main": [
+        [
+          {
+            "node": "Lire les dépenses",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lire les dépenses": {
+      "main": [
+        [
+          {
+            "node": "Calculer les relevés",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Calculer les relevés": {
+      "main": [
+        [
+          {
+            "node": "Mode test ?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mode test ?": {
+      "main": [
+        [
+          {
+            "node": "Aperçu sans envoi",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Envoyer le relevé au propriétaire",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Europe/Paris",
+    "saveManualExecutions": true,
+    "saveDataSuccessExecution": "none"
+  },
+  "pinData": {},
+  "tags": [
+    {
+      "name": "conciergerie"
+    },
+    {
+      "name": "propriétaires"
+    }
+  ]
+}
