@@ -1,0 +1,612 @@
+{
+  "name": "Formation – Relance des dossiers incomplets (chaque jour)",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 9,
+              "triggerAtMinute": 30
+            }
+          ]
+        }
+      },
+      "id": "95e8a815-fd47-4bf7-a4ef-3525b1529565",
+      "name": "Chaque jour à 9 h 30",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        100
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "8990febe-35e7-40c7-a047-d725c03ea220",
+      "name": "Lancer à la main",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "manual",
+        "assignments": {
+          "assignments": [
+            {
+              "id": "d6a141ad-feb8-43f1-aa17-95c912675254",
+              "name": "url_google_sheet",
+              "type": "string",
+              "value": "https://docs.google.com/spreadsheets/d/A_REMPLACER"
+            },
+            {
+              "id": "ae35de5b-ae3c-487e-a137-ac6e78e87504",
+              "name": "pieces_requises",
+              "type": "array",
+              "value": "[\n  {\n    \"colonne\": \"convention_signee\",\n    \"libelle\": \"la convention de formation signée\",\n    \"destinataire\": \"entreprise\"\n  },\n  {\n    \"colonne\": \"test_positionnement\",\n    \"libelle\": \"le questionnaire de positionnement\",\n    \"destinataire\": \"stagiaire\",\n    \"lien\": \"https://forms.example.com/positionnement\"\n  }\n]"
+            },
+            {
+              "id": "6b1bd5d4-974a-4802-a092-3d8327c78ffc",
+              "name": "fenetre_jours",
+              "type": "number",
+              "value": 21
+            },
+            {
+              "id": "58b5a11e-7723-4cef-adac-9b6510427ab2",
+              "name": "intervalle_relance_jours",
+              "type": "number",
+              "value": 3
+            },
+            {
+              "id": "c16fec03-1146-48ef-acef-9665bacc91a7",
+              "name": "alerte_equipe_jours",
+              "type": "number",
+              "value": 3
+            },
+            {
+              "id": "e3ac7a66-3f07-4bee-a549-4b44f3aa401a",
+              "name": "sujet_relance",
+              "type": "string",
+              "value": "Formation {formation} : documents à compléter"
+            },
+            {
+              "id": "c7cc6c59-4feb-4e40-a70c-a5dd5e2c680c",
+              "name": "message_relance",
+              "type": "string",
+              "value": "Bonjour,\n\nLa formation « {formation} » de {stagiaire} commence {date_debut}. Pour finaliser le dossier, il nous manque :\n{pieces}\n\nMerci de nous les faire parvenir dès que possible.\n\nCordialement,\nL'équipe formation"
+            },
+            {
+              "id": "4b7870e7-3e6c-44de-a363-6ef6ed6b486b",
+              "name": "equipe",
+              "type": "string",
+              "value": "equipe-formation@example.com"
+            },
+            {
+              "id": "5b9896eb-1e8c-4519-a6e1-3d654aed6e25",
+              "name": "expediteur",
+              "type": "string",
+              "value": "conciergerie@example.com"
+            },
+            {
+              "id": "92abd165-7fd6-4282-ac87-7e4fc91aa486",
+              "name": "mode_test",
+              "type": "boolean",
+              "value": true
+            },
+            {
+              "id": "b8ee427b-791a-4d2b-ae78-2aace7e4db2e",
+              "name": "date_reference",
+              "type": "string",
+              "value": ""
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "options": {}
+      },
+      "id": "8ef33f3b-5f2e-4050-aaa4-f032db6999f1",
+      "name": "Config",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        240,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "mode": "url",
+          "value": "={{ $('Config').first().json.url_google_sheet }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Sessions"
+        },
+        "options": {}
+      },
+      "id": "0a85d819-3df0-448b-abd7-653f0fa5e87c",
+      "name": "Lire les sessions",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        480,
+        200
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "mode": "url",
+          "value": "={{ $('Config').first().json.url_google_sheet }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Inscriptions"
+        },
+        "options": {}
+      },
+      "id": "cfd60527-aff5-4194-a4e7-06967afd8d5c",
+      "name": "Lire les inscriptions",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        720,
+        200
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// Chases the missing documents of each registration before the session, at most every N days,\n// and sends the team the files still incomplete close to the start date.\nconst config = $('Config').first().json;\nconst jour = jourDeReference(config);\nconst aujourdHui = jour.toISODate();\nconst sessions = indexerSessions();\n\nconst relances = [];\nconst incomplets = [];\nconst anomalies = [];\nfor (const { json: inscription } of $('Lire les inscriptions').all()) {\n  const session = sessions[String(inscription.id_session ?? '').trim()];\n  if (!session || estAnnulee(inscription.statut) || estAnnulee(session.statut)) continue;\n  const debut = dateIso(session.date_debut);\n  if (!debut || debut < aujourdHui) continue;\n  const joursRestants = DateTime.fromISO(debut).diff(DateTime.fromISO(aujourdHui), 'days').days;\n  if (joursRestants > Number(config.fenetre_jours)) continue;\n\n  const manquantes = config.pieces_requises.filter((piece) => !estRenseigne(inscription[piece.colonne]));\n  if (manquantes.length === 0) continue;\n  if (joursRestants <= Number(config.alerte_equipe_jours)) {\n    incomplets.push({ ...inscription, formation: session.formation, debut, manquantes: manquantes.map((p) => p.libelle).join(', ') });\n  }\n\n  const derniere = dateIso(inscription.derniere_relance);\n  if (derniere && DateTime.fromISO(aujourdHui).diff(DateTime.fromISO(derniere), 'days').days < Number(config.intervalle_relance_jours)) continue;\n\n  // One message per recipient: the company gets what it must sign, the trainee what they must do.\n  // Without a company e-mail (personal funding), everything goes to the trainee.\n  const parDestinataire = {};\n  for (const piece of manquantes) {\n    const email = piece.destinataire === 'entreprise' && String(inscription.email_entreprise ?? '').trim() ? inscription.email_entreprise : inscription.email;\n    (parDestinataire[String(email ?? '').trim()] ??= []).push(piece);\n  }\n  for (const [email, pieces] of Object.entries(parDestinataire)) {\n    if (!adresseValide(email)) {\n      anomalies.push(`${inscription.id_inscription} (${inscription.stagiaire}) : adresse invalide pour ${pieces.map((p) => p.libelle).join(', ')}`);\n      continue;\n    }\n    const valeurs = {\n      stagiaire: inscription.stagiaire,\n      formation: session.formation,\n      date_debut: dateLisible(debut),\n      pieces: pieces.map((p) => `- ${p.libelle}${p.lien ? ` : ${p.lien}` : ''}`).join('\\n'),\n    };\n    relances.push({\n      json: {\n        type: 'relance',\n        id_inscription: inscription.id_inscription,\n        email,\n        sujet: remplirModele(config.sujet_relance, valeurs),\n        texte: remplirModele(config.message_relance, valeurs),\n        pieces: pieces.map((p) => p.colonne),\n        derniere_relance: horodatage(),\n      },\n    });\n  }\n}\n\nif (incomplets.length || anomalies.length) {\n  const texte = [\n    ...(incomplets.length ? [`Dossiers incomplets à ${config.alerte_equipe_jours} jours ou moins du début :`, ...incomplets.map((i) => `- ${i.formation}, le ${i.debut} : ${i.stagiaire} (${i.id_inscription}), manque ${i.manquantes}`)] : []),\n    ...(anomalies.length ? ['', 'Relances impossibles :', ...anomalies.map((a) => `- ${a}`)] : []),\n  ].join('\\n');\n  relances.push({ json: { type: 'synthese', sujet: 'Dossiers de formation incomplets', texte, incomplets: incomplets.map((i) => i.id_inscription), anomalies } });\n}\nreturn relances;\n\n// --- Helpers ---\n// Reference day: the configured date when set (tests, replays), today otherwise.\nfunction jourDeReference(config) {\n  return config.date_reference\n    ? DateTime.fromISO(config.date_reference, { zone: 'Europe/Paris' })\n    : $today.setZone('Europe/Paris');\n}\n\n// Accepts 2027-03-17 or 17/03/2027 and returns an ISO date, or null.\nfunction dateIso(valeur) {\n  const texte = String(valeur ?? '').trim();\n  const francaise = texte.match(/^(\\d{2})\\/(\\d{2})\\/(\\d{4})$/);\n  const iso = francaise ? `${francaise[3]}-${francaise[2]}-${francaise[1]}` : texte.slice(0, 10);\n  return DateTime.fromISO(iso).isValid ? iso : null;\n}\n\nfunction estAnnulee(statut) {\n  return /annul|cancel/i.test(String(statut ?? ''));\n}\n\n// Replaces {tags} in a template; unknown tags are left visible so a typo shows in the preview.\nfunction remplirModele(modele, valeurs) {\n  return String(modele ?? '').replace(/\\{(\\w+)\\}/g, (balise, cle) => valeurs[cle] ?? balise);\n}\n\nfunction adresseValide(email) {\n  return /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(String(email ?? '').trim());\n}\n\n// A tracking cell counts as done when it holds anything but \"non\".\nfunction estRenseigne(valeur) {\n  const texte = String(valeur ?? '').trim().toLowerCase();\n  return texte !== '' && texte !== 'non';\n}\n\n// Timestamp written back to the sheet, in Paris time.\nfunction horodatage() {\n  return $now.setZone('Europe/Paris').toFormat('yyyy-MM-dd HH:mm');\n}\n\nfunction dateLisible(iso) {\n  return DateTime.fromISO(iso).setLocale('fr').toFormat('cccc d LLLL yyyy');\n}\n\n// Sessions by id, read once from the \"Sessions\" tab.\nfunction indexerSessions() {\n  return Object.fromEntries($('Lire les sessions').all().map((i) => [String(i.json.id_session ?? '').trim(), i.json]));\n}\n"
+      },
+      "id": "24eac9ca-cb8e-4c08-a2c3-7ac1db2d66ab",
+      "name": "Lister les pièces manquantes",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        960,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "71166bc6-e55b-4a1e-ac55-241dbd7fa7ab",
+              "leftValue": "={{ $json.type }}",
+              "rightValue": "relance",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "79541e5c-392b-4ac4-ac09-83e45dc4fd54",
+      "name": "Relance ?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1200,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "974e50a2-90d3-4013-a41e-c38f4e1d310a",
+              "leftValue": "={{ $('Config').first().json.mode_test }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "8058b455-64ab-4d69-afec-7e21a65588ea",
+      "name": "Mode test ?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1440,
+        100
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "c013a439-32ce-4fb0-ac2a-3da13c999682",
+      "name": "Aperçu des relances",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1680,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "fromEmail": "={{ $('Config').first().json.expediteur }}",
+        "toEmail": "={{ $json.email }}",
+        "subject": "={{ $json.sujet }}",
+        "emailFormat": "text",
+        "text": "={{ $json.texte }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "5eb45c1a-5773-452a-ac21-661213c7330c",
+      "name": "Envoyer la relance",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        1680,
+        200
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "mode": "url",
+          "value": "={{ $('Config').first().json.url_google_sheet }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Inscriptions"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "id_inscription": "={{ $('Lister les pièces manquantes').item.json.id_inscription }}",
+            "derniere_relance": "={{ $('Lister les pièces manquantes').item.json.derniere_relance }}"
+          },
+          "matchingColumns": [
+            "id_inscription"
+          ],
+          "schema": [
+            {
+              "id": "id_inscription",
+              "displayName": "id_inscription",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "derniere_relance",
+              "displayName": "derniere_relance",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "38128a36-36d4-4cd1-ad9e-063d7e1f7ed5",
+      "name": "Noter la relance dans le tableau",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1920,
+        200
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "554b5406-e78d-4f96-a06f-047ff7bbabc2",
+              "leftValue": "={{ $('Config').first().json.mode_test }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "641d4f93-3cf3-4d24-a3a8-5ae5f8300500",
+      "name": "Mode test ? (équipe)",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1440,
+        400
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "242e7606-62b9-4b93-a4a6-7db107bb458e",
+      "name": "Aperçu de la synthèse",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1680,
+        340
+      ]
+    },
+    {
+      "parameters": {
+        "fromEmail": "={{ $('Config').first().json.expediteur }}",
+        "toEmail": "={{ $('Config').first().json.equipe }}",
+        "subject": "={{ $json.sujet }}",
+        "emailFormat": "text",
+        "text": "={{ $json.texte }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "be50d5b7-c7b1-4dec-a2ee-bb14040ce053",
+      "name": "Prévenir l'équipe",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        1680,
+        500
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "content": "## Configuration\nTout ce qui change d'un client à l'autre est dans **Config**.\n\n`mode_test` à `true` : le workflow calcule tout et s'arrête sur **Aperçu sans envoi**, sans rien envoyer. Le passer à `false` une fois le résultat vérifié.\n\n`date_reference` vide = aujourd'hui. Une date (AAAA-MM-JJ) permet de rejouer un jour précis.",
+        "height": 300,
+        "width": 380,
+        "color": 7
+      },
+      "id": "462bf65d-6233-4865-a597-a4aaffeefda9",
+      "name": "Note 1",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        160,
+        -320
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Pièces requises\nUne ligne par colonne à surveiller dans **Config** > `pieces_requises`. Une cellule vide ou « non » = pièce manquante. `destinataire` : `entreprise` (repli sur le stagiaire sans e-mail d'entreprise) ou `stagiaire`.",
+        "height": 200,
+        "width": 420,
+        "color": 7
+      },
+      "id": "5d9818b2-e066-4836-a070-bbb389cfff04",
+      "name": "Note 2",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        560,
+        -300
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Relances\nSessions des `fenetre_jours` à venir, une relance tous les `intervalle_relance_jours` au plus. À `alerte_equipe_jours` du début, les dossiers encore incomplets partent en synthèse à l'équipe, avec les relances impossibles.",
+        "height": 200,
+        "width": 440,
+        "color": 7
+      },
+      "id": "1e0084af-43bb-433e-a04e-b77518c9fd0e",
+      "name": "Note 3",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1160,
+        -260
+      ]
+    }
+  ],
+  "connections": {
+    "Chaque jour à 9 h 30": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lancer à la main": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config": {
+      "main": [
+        [
+          {
+            "node": "Lire les sessions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lire les sessions": {
+      "main": [
+        [
+          {
+            "node": "Lire les inscriptions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lire les inscriptions": {
+      "main": [
+        [
+          {
+            "node": "Lister les pièces manquantes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lister les pièces manquantes": {
+      "main": [
+        [
+          {
+            "node": "Relance ?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Relance ?": {
+      "main": [
+        [
+          {
+            "node": "Mode test ?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Mode test ? (équipe)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mode test ?": {
+      "main": [
+        [
+          {
+            "node": "Aperçu des relances",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Envoyer la relance",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Envoyer la relance": {
+      "main": [
+        [
+          {
+            "node": "Noter la relance dans le tableau",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mode test ? (équipe)": {
+      "main": [
+        [
+          {
+            "node": "Aperçu de la synthèse",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prévenir l'équipe",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Europe/Paris",
+    "saveManualExecutions": true,
+    "saveDataSuccessExecution": "none"
+  },
+  "pinData": {},
+  "tags": [
+    {
+      "name": "formation"
+    },
+    {
+      "name": "administratif"
+    }
+  ]
+}

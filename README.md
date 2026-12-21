@@ -5,6 +5,7 @@ Des workflows n8n prêts à importer pour les tâches répétitives de petites e
 | Secteur | Workflows |
 | --- | --- |
 | [Conciergerie de location courte durée](conciergerie) | planning des ménages, message d'arrivée, taxe de séjour, relevé des propriétaires, alerte double réservation |
+| [Organisme de formation](formation) | convocations et rappels, relance des dossiers incomplets, questionnaires de satisfaction, remplissage des sessions, attestations d'assiduité |
 
 ## Principes communs
 
@@ -20,7 +21,7 @@ Des workflows n8n prêts à importer pour les tâches répétitives de petites e
 [`tests/lancer-tests.mjs`](tests/lancer-tests.mjs) lance chaque workflow sur un n8n jetable :
 
 - les calendriers iCal fictifs sont servis par un petit serveur HTTP local ;
-- les nœuds Google Sheets sont remplacés par les lignes des CSV fictifs ;
+- les lectures Google Sheets sont remplacées par les lignes des CSV fictifs, et les écritures sont neutralisées ;
 - les e-mails partent vers un serveur SMTP local qui les garde pour vérification.
 
 Le script vérifie ensuite les résultats au centime et à la date près. Chaque scénario a son propre dossier n8n, rien ne touche une instance existante.
@@ -30,7 +31,7 @@ npm install --prefix ~/n8n-tests n8n
 N8N_BIN=~/n8n-tests/node_modules/n8n/bin/n8n node tests/lancer-tests.mjs
 ```
 
-Sans `N8N_BIN`, le script utilise la commande `n8n` du PATH. Un argument filtre les scénarios par nom de fichier, par exemple `node tests/lancer-tests.mjs 03`.
+Sans `N8N_BIN`, le script utilise la commande `n8n` du PATH. Un argument filtre les scénarios par secteur ou par fichier, par exemple `node tests/lancer-tests.mjs formation` ou `node tests/lancer-tests.mjs formation/03`.
 
 Testé avec n8n 2.50 et Node.js 24.
 

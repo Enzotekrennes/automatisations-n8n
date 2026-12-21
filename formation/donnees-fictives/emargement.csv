@@ -1,0 +1,17 @@
+id_inscription,date,demi_journee,present
+I09,2027-03-11,matin,oui
+I09,2027-03-11,après-midi,oui
+I09,2027-03-12,matin,oui
+I09,2027-03-12,après-midi,oui
+I10,2027-03-11,matin,oui
+I10,2027-03-11,après-midi,oui
+I10,2027-03-12,matin,oui
+I10,2027-03-12,après-midi,non
+I11,2027-03-11,matin,oui
+I11,2027-03-11,après-midi,oui
+I11,2027-03-12,matin,
+I11,2027-03-12,après-midi,oui
+I12,2027-03-11,matin,oui
+I12,2027-03-11,après-midi,oui
+I12,2027-03-12,matin,oui
+I12,2027-03-12,après-midi,oui

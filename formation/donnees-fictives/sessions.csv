@@ -1,0 +1,8 @@
+id_session,formation,date_debut,date_fin,horaires,lieu,lien_visio,formateur,places_min,places_max,heures_par_demi_journee,statut
+S01,Excel perfectionnement,2027-03-22,2027-03-23,9 h - 12 h 30 et 13 h 30 - 17 h,"Salle Lumière, 8 rue Fictive, 69002 Lyon",,Julie Formatrice,4,10,"3,5",confirmée
+S02,Management d'équipe,2027-03-16,2027-03-18,9 h - 12 h 30 et 13 h 30 - 17 h,À distance,https://visio.example.com/management,Paul Formateur,5,8,"3,5",confirmée
+S03,Sauveteur secouriste du travail (SST),2027-03-11,2027-03-12,8 h 30 - 12 h et 13 h - 16 h 30,"Salle Lumière, 8 rue Fictive, 69002 Lyon",,Marc Formateur,4,10,"3,5",confirmée
+S04,Prise de parole en public,2027-04-12,2027-04-13,9 h - 12 h 30 et 13 h 30 - 17 h,"Salle Lumière, 8 rue Fictive, 69002 Lyon",,Julie Formatrice,6,12,"3,5",confirmée
+S05,Anglais professionnel,2027-04-26,2027-04-27,9 h - 12 h 30 et 13 h 30 - 17 h,À distance,https://visio.example.com/anglais,Sarah Formatrice,2,4,"3,5",confirmée
+S06,Gestion du temps,2027-03-29,2027-03-29,9 h - 12 h 30 et 13 h 30 - 17 h,"Salle Lumière, 8 rue Fictive, 69002 Lyon",,Paul Formateur,4,10,"3,5",annulée
+S07,Bureautique initiation,2027-01-12,2027-01-13,9 h - 12 h 30 et 13 h 30 - 17 h,"Salle Lumière, 8 rue Fictive, 69002 Lyon",,Julie Formatrice,4,10,"3,5",confirmée

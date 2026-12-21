@@ -1,0 +1,22 @@
+id_inscription,id_session,stagiaire,email,entreprise,email_entreprise,financement,statut,convention_signee,test_positionnement,convocation_envoyee,rappel_envoye,derniere_relance,satisfaction_chaud_envoye,satisfaction_froid_envoye,attestation_envoyee
+I01,S01,Alice Moreau,alice.moreau@example.com,Boulangerie Fictive,rh@boulangerie.example.com,OPCO,confirmée,oui,fait,,,,,,
+I02,S01,Bruno Lefèvre,bruno.lefevre@,Garage Fictif,rh@garage.example.com,OPCO,confirmée,,,,,,,,
+I03,S01,Chloé Garnier,chloe.garnier@example.com,Cabinet Imaginaire,rh@cabinet.example.com,OPCO,confirmée,,fait,,,2027-03-14 09:00,,,
+I04,S01,David Roux,david.roux@example.com,Boulangerie Fictive,rh@boulangerie.example.com,OPCO,annulée,,,,,,,,
+I05,S01,Emma Blanc,emma.blanc@example.com,,,CPF,confirmée,oui,,,,2027-03-10 09:00,,,
+I06,S02,François Petit,francois.petit@example.com,Transports Inventés,rh@transports.example.com,Entreprise,confirmée,oui,fait,2027-03-09 10:00,,,,,
+I07,S02,Gaëlle Simon,gaelle.simon@example.com,Transports Inventés,rh@transports.example.com,Entreprise,confirmée,,fait,,,,,,
+I08,S02,Hugo Martin,hugo.martin@example.com,Mairie Fictive,formation@mairie.example.fr,Entreprise,confirmée,oui,fait,2027-03-09 10:00,2027-03-15 08:00,,,,
+I09,S03,Inès Garcia,ines.garcia@example.com,Boulangerie Fictive,rh@boulangerie.example.com,OPCO,confirmée,oui,fait,2027-03-04 10:00,2027-03-10 10:00,,,,
+I10,S03,Jules Bertrand,jules.bertrand@example.com,Garage Fictif,rh@garage.example.com,OPCO,confirmée,oui,fait,2027-03-04 10:00,2027-03-10 10:00,,2027-03-12 17:00,,
+I11,S03,Karim Haddad,karim.haddad@example.com,Garage Fictif,rh@garage.example.com,OPCO,confirmée,oui,fait,2027-03-04 10:00,2027-03-10 10:00,,,,
+I12,S03,Laura Fontaine,laura.fontaine@example.com,Cabinet Imaginaire,rh@cabinet.example.com,OPCO,confirmée,oui,fait,2027-03-04 10:00,2027-03-10 10:00,,2027-03-12 17:00,,2027-03-13 10:00
+I13,S04,Mathis Laurent,mathis.laurent@example.com,Cabinet Imaginaire,rh@cabinet.example.com,OPCO,confirmée,oui,fait,,,,,,
+I14,S04,Nora Benali,nora.benali@example.com,,,CPF,confirmée,oui,,,,,,,
+I15,S04,Olivier Marchand,olivier.marchand@example.com,Mairie Fictive,formation@mairie.example.fr,Entreprise,confirmée,,,,,,,,
+I16,S05,Pauline Henry,pauline.henry@example.com,Transports Inventés,rh@transports.example.com,Entreprise,confirmée,oui,fait,,,,,,
+I17,S05,Quentin Morel,quentin.morel@example.com,Transports Inventés,rh@transports.example.com,Entreprise,confirmée,oui,fait,,,,,,
+I18,S05,Rose Girard,rose.girard@example.com,,,CPF,confirmée,oui,fait,,,,,,
+I19,S05,Samuel Faure,samuel.faure@example.com,Garage Fictif,rh@garage.example.com,OPCO,confirmée,oui,fait,,,,,,
+I20,S07,Thomas Dubois,thomas.dubois@example.com,Boulangerie Fictive,rh@boulangerie.example.com,OPCO,confirmée,oui,fait,2027-01-05 10:00,2027-01-11 10:00,,2027-01-13 17:00,,2027-01-14 10:00
+I21,S07,Ursula Leroy,ursula.leroy@example.com,Mairie Fictive,formation@mairie.example.fr,Entreprise,confirmée,oui,fait,2027-01-05 10:00,2027-01-11 10:00,,2027-01-13 17:00,2027-03-14 17:00,2027-01-14 10:00

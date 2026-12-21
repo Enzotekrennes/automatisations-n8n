@@ -1,0 +1,376 @@
+{
+  "name": "Formation – Remplissage des sessions (chaque lundi)",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "weeks",
+              "triggerAtDay": [
+                1
+              ],
+              "triggerAtHour": 8
+            }
+          ]
+        }
+      },
+      "id": "91bee9af-126f-4761-a695-4ec83b5a2dc0",
+      "name": "Chaque lundi à 8 h",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        100
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "73b2ee54-e0e9-40f2-a08d-e9e45357e1af",
+      "name": "Lancer à la main",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "manual",
+        "assignments": {
+          "assignments": [
+            {
+              "id": "d6a141ad-feb8-43f1-aa17-95c912675254",
+              "name": "url_google_sheet",
+              "type": "string",
+              "value": "https://docs.google.com/spreadsheets/d/A_REMPLACER"
+            },
+            {
+              "id": "ba369399-5dac-496c-ad6c-a8405c63aedf",
+              "name": "horizon_jours",
+              "type": "number",
+              "value": 45
+            },
+            {
+              "id": "5fc06420-9519-45a7-adc4-312daaa2ca13",
+              "name": "delai_decision_jours",
+              "type": "number",
+              "value": 14
+            },
+            {
+              "id": "c30029d6-f59d-45b3-a1f0-99636a6708fe",
+              "name": "jours_avant_decision_urgente",
+              "type": "number",
+              "value": 14
+            },
+            {
+              "id": "4b7870e7-3e6c-44de-a363-6ef6ed6b486b",
+              "name": "equipe",
+              "type": "string",
+              "value": "equipe-formation@example.com"
+            },
+            {
+              "id": "5b9896eb-1e8c-4519-a6e1-3d654aed6e25",
+              "name": "expediteur",
+              "type": "string",
+              "value": "conciergerie@example.com"
+            },
+            {
+              "id": "92abd165-7fd6-4282-ac87-7e4fc91aa486",
+              "name": "mode_test",
+              "type": "boolean",
+              "value": true
+            },
+            {
+              "id": "b8ee427b-791a-4d2b-ae78-2aace7e4db2e",
+              "name": "date_reference",
+              "type": "string",
+              "value": ""
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "options": {}
+      },
+      "id": "9e653d84-4dbc-4a01-a451-c450601a4ab1",
+      "name": "Config",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        240,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "mode": "url",
+          "value": "={{ $('Config').first().json.url_google_sheet }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Sessions"
+        },
+        "options": {}
+      },
+      "id": "0c008296-3eb8-43f8-a25f-2f4f0fd88395",
+      "name": "Lire les sessions",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        480,
+        200
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "mode": "url",
+          "value": "={{ $('Config').first().json.url_google_sheet }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Inscriptions"
+        },
+        "options": {}
+      },
+      "id": "d6b29e58-2fae-4797-ae14-4caf034d15f9",
+      "name": "Lire les inscriptions",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        720,
+        200
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// Weekly fill report of the coming sessions: below the minimum, full, or on track,\n// with the date by which an under-filled session must be confirmed or cancelled.\nconst config = $('Config').first().json;\nconst jour = jourDeReference(config);\nconst aujourdHui = jour.toISODate();\nconst horizon = jour.plus({ days: Number(config.horizon_jours) }).toISODate();\nconst urgence = jour.plus({ days: Number(config.jours_avant_decision_urgente) }).toISODate();\n\nconst inscritsParSession = {};\nfor (const { json: i } of $('Lire les inscriptions').all()) {\n  if (!estAnnulee(i.statut)) inscritsParSession[String(i.id_session ?? '').trim()] = (inscritsParSession[String(i.id_session ?? '').trim()] ?? 0) + 1;\n}\n\nconst lignes = [];\nfor (const session of Object.values(indexerSessions())) {\n  const debut = dateIso(session.date_debut);\n  if (!debut || debut < aujourdHui || debut >= horizon || estAnnulee(session.statut)) continue;\n  const inscrits = inscritsParSession[session.id_session] ?? 0;\n  const minimum = nombre(session.places_min);\n  const maximum = nombre(session.places_max);\n  const decision = DateTime.fromISO(debut).minus({ days: Number(config.delai_decision_jours) }).toISODate();\n  const etat = inscrits < minimum ? 'sous_minimum' : inscrits >= maximum ? 'complete' : 'ok';\n  lignes.push({\n    id_session: session.id_session,\n    formation: session.formation,\n    debut,\n    inscrits,\n    minimum,\n    maximum,\n    etat,\n    date_decision: decision,\n    decision_urgente: etat === 'sous_minimum' && decision <= urgence,\n    decision_depassee: etat === 'sous_minimum' && decision < aujourdHui,\n  });\n}\nlignes.sort((a, b) => a.debut.localeCompare(b.debut));\n\nconst libelles = { sous_minimum: 'Sous le minimum', complete: 'Complète', ok: 'En bonne voie' };\nconst urgentes = lignes.filter((l) => l.decision_urgente);\nconst decrireDecision = (l) => (l.etat !== 'sous_minimum' ? '' : l.decision_depassee ? `dépassée (${l.date_decision})` : l.date_decision);\nconst texte = [\n  `Sessions des ${config.horizon_jours} prochains jours : ${lignes.length}`,\n  ...(urgentes.length ? ['', 'À décider maintenant (maintien ou report) :', ...urgentes.map((l) => `- ${l.formation} du ${l.debut} : ${l.inscrits} inscrits pour ${l.minimum} minimum, décision ${decrireDecision(l)}`)] : []),\n  '',\n  ...lignes.map((l) => `- ${l.debut} ${l.formation} : ${l.inscrits}/${l.maximum}, ${libelles[l.etat].toLowerCase()}`),\n].join('\\n');\nconst html = [\n  `<p>Sessions des ${echapper(config.horizon_jours)} prochains jours : <strong>${lignes.length}</strong></p>`,\n  urgentes.length ? `<p><strong>À décider maintenant :</strong> ${urgentes.map((l) => echapper(`${l.formation} du ${l.debut}`)).join(', ')}</p>` : '',\n  tableauHtml(['Début', 'Formation', 'Inscrits', 'Minimum', 'Maximum', 'État', 'Décision avant le'],\n    lignes.map((l) => [l.debut, l.formation, l.inscrits, l.minimum, l.maximum, libelles[l.etat], decrireDecision(l)])),\n].join('\\n');\n\nreturn [{ json: { sujet: urgentes.length ? `Remplissage des sessions : ${urgentes.length} décision(s) à prendre` : 'Remplissage des sessions', texte, html, sessions: lignes } }];\n\n// --- Helpers ---\n// Reference day: the configured date when set (tests, replays), today otherwise.\nfunction jourDeReference(config) {\n  return config.date_reference\n    ? DateTime.fromISO(config.date_reference, { zone: 'Europe/Paris' })\n    : $today.setZone('Europe/Paris');\n}\n\n// Spreadsheet cells come back as text: accepts \"1 234,50\", \"1234.5\" or a number.\nfunction nombre(valeur) {\n  if (typeof valeur === 'number') return valeur;\n  const texte = String(valeur ?? '').replace(/\\s/g, '').replace(',', '.');\n  return texte === '' ? NaN : Number(texte);\n}\n\n// Accepts 2027-03-17 or 17/03/2027 and returns an ISO date, or null.\nfunction dateIso(valeur) {\n  const texte = String(valeur ?? '').trim();\n  const francaise = texte.match(/^(\\d{2})\\/(\\d{2})\\/(\\d{4})$/);\n  const iso = francaise ? `${francaise[3]}-${francaise[2]}-${francaise[1]}` : texte.slice(0, 10);\n  return DateTime.fromISO(iso).isValid ? iso : null;\n}\n\nfunction estAnnulee(statut) {\n  return /annul|cancel/i.test(String(statut ?? ''));\n}\n\nfunction echapper(texte) {\n  return String(texte ?? '').replace(/[&<>\"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;' })[c]);\n}\n\nfunction tableauHtml(entetes, lignes) {\n  const tete = entetes.map((e) => `<th style=\"text-align:left;padding:4px 8px;border-bottom:1px solid #ccc\">${echapper(e)}</th>`).join('');\n  const corps = lignes\n    .map((l) => `<tr>${l.map((c) => `<td style=\"padding:4px 8px;border-bottom:1px solid #eee\">${echapper(c)}</td>`).join('')}</tr>`)\n    .join('');\n  return `<table style=\"border-collapse:collapse;font-family:sans-serif;font-size:14px\"><thead><tr>${tete}</tr></thead><tbody>${corps}</tbody></table>`;\n}\n\n// Sessions by id, read once from the \"Sessions\" tab.\nfunction indexerSessions() {\n  return Object.fromEntries($('Lire les sessions').all().map((i) => [String(i.json.id_session ?? '').trim(), i.json]));\n}\n"
+      },
+      "id": "09b1ed7a-e513-46ca-adec-fb011991ce7b",
+      "name": "Calculer le remplissage",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        960,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "974e50a2-90d3-4013-a41e-c38f4e1d310a",
+              "leftValue": "={{ $('Config').first().json.mode_test }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "3873456b-69c5-47bf-a9b4-b7fa911727a9",
+      "name": "Mode test ?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1200,
+        200
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "345a3aab-f603-4a55-a248-c648c1dfbc04",
+      "name": "Aperçu sans envoi",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1440,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "fromEmail": "={{ $('Config').first().json.expediteur }}",
+        "toEmail": "={{ $('Config').first().json.equipe }}",
+        "subject": "={{ $json.sujet }}",
+        "emailFormat": "both",
+        "text": "={{ $json.texte }}",
+        "html": "={{ $json.html }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "da3d9878-df86-4541-aadb-73d118859d26",
+      "name": "Envoyer le point à l'équipe",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        1440,
+        300
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "content": "## Configuration\nTout ce qui change d'un client à l'autre est dans **Config**.\n\n`mode_test` à `true` : le workflow calcule tout et s'arrête sur **Aperçu sans envoi**, sans rien envoyer. Le passer à `false` une fois le résultat vérifié.\n\n`date_reference` vide = aujourd'hui. Une date (AAAA-MM-JJ) permet de rejouer un jour précis.",
+        "height": 300,
+        "width": 380,
+        "color": 7
+      },
+      "id": "a1b3c260-27e7-4966-af68-48e53fd38f3d",
+      "name": "Note 1",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        160,
+        -320
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Remplissage\nSessions des `horizon_jours` à venir : inscrits (hors annulations) face aux colonnes `places_min` et `places_max`. Une session sous le minimum doit être maintenue ou reportée `delai_decision_jours` avant son début : celles dont la date de décision approche sont en tête du message.",
+        "height": 240,
+        "width": 460,
+        "color": 7
+      },
+      "id": "309c0cb4-08e6-49bc-af53-093ee3df9639",
+      "name": "Note 2",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        880,
+        -280
+      ]
+    }
+  ],
+  "connections": {
+    "Chaque lundi à 8 h": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lancer à la main": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config": {
+      "main": [
+        [
+          {
+            "node": "Lire les sessions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lire les sessions": {
+      "main": [
+        [
+          {
+            "node": "Lire les inscriptions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lire les inscriptions": {
+      "main": [
+        [
+          {
+            "node": "Calculer le remplissage",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Calculer le remplissage": {
+      "main": [
+        [
+          {
+            "node": "Mode test ?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mode test ?": {
+      "main": [
+        [
+          {
+            "node": "Aperçu sans envoi",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Envoyer le point à l'équipe",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Europe/Paris",
+    "saveManualExecutions": true
+  },
+  "pinData": {},
+  "tags": [
+    {
+      "name": "formation"
+    },
+    {
+      "name": "commercial"
+    }
+  ]
+}

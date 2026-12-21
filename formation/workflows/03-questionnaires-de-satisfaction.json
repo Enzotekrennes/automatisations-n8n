@@ -1,0 +1,644 @@
+{
+  "name": "Formation – Questionnaires de satisfaction à chaud et à froid (chaque jour)",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 17
+            }
+          ]
+        }
+      },
+      "id": "16523cb6-9c86-4acf-a368-0918a5cdda4d",
+      "name": "Chaque jour à 17 h",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        100
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "3c84ef2f-d796-4f7d-ae56-609e3192bbe4",
+      "name": "Lancer à la main",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "manual",
+        "assignments": {
+          "assignments": [
+            {
+              "id": "d6a141ad-feb8-43f1-aa17-95c912675254",
+              "name": "url_google_sheet",
+              "type": "string",
+              "value": "https://docs.google.com/spreadsheets/d/A_REMPLACER"
+            },
+            {
+              "id": "b278db7c-d993-4245-a2ba-10eb619efc55",
+              "name": "lien_questionnaire_chaud",
+              "type": "string",
+              "value": "https://forms.example.com/satisfaction-chaud?inscription={id_inscription}"
+            },
+            {
+              "id": "4f391d07-6a9e-4580-af75-03e6e22ea366",
+              "name": "lien_questionnaire_froid",
+              "type": "string",
+              "value": "https://forms.example.com/satisfaction-froid?inscription={id_inscription}"
+            },
+            {
+              "id": "0a18bbf1-74b3-46a2-a43a-bcb967fc8c0b",
+              "name": "jours_avant_questionnaire_froid",
+              "type": "number",
+              "value": 60
+            },
+            {
+              "id": "ea3cc79c-612b-48b5-a0b3-fce8952893b4",
+              "name": "rattrapage_jours",
+              "type": "number",
+              "value": 7
+            },
+            {
+              "id": "ee9891a0-fdfb-4c27-a73a-7220364a7f97",
+              "name": "sujet_chaud",
+              "type": "string",
+              "value": "Votre avis sur la formation {formation}"
+            },
+            {
+              "id": "ecc3799e-1530-42aa-a51f-dcaf40173cf8",
+              "name": "message_chaud",
+              "type": "string",
+              "value": "Bonjour {stagiaire},\n\nMerci d'avoir suivi la formation « {formation} ». Deux minutes pour nous dire ce que vous en avez pensé ?\n\n{lien}\n\nVos réponses nous servent à améliorer nos formations.\n\nL'équipe formation"
+            },
+            {
+              "id": "3928ff9e-1c8e-486d-a2c0-1412e70d7b2d",
+              "name": "sujet_froid",
+              "type": "string",
+              "value": "Formation {formation} : qu'en avez-vous fait ?"
+            },
+            {
+              "id": "9b610304-81e0-4536-a7ba-81c3561b7735",
+              "name": "message_froid",
+              "type": "string",
+              "value": "Bonjour {stagiaire},\n\nVous avez suivi la formation « {formation} », terminée le {date_fin}. Avec un peu de recul, qu'avez-vous pu mettre en pratique ?\n\n{lien}\n\nMerci pour votre retour,\nL'équipe formation"
+            },
+            {
+              "id": "4b7870e7-3e6c-44de-a363-6ef6ed6b486b",
+              "name": "equipe",
+              "type": "string",
+              "value": "equipe-formation@example.com"
+            },
+            {
+              "id": "5b9896eb-1e8c-4519-a6e1-3d654aed6e25",
+              "name": "expediteur",
+              "type": "string",
+              "value": "conciergerie@example.com"
+            },
+            {
+              "id": "92abd165-7fd6-4282-ac87-7e4fc91aa486",
+              "name": "mode_test",
+              "type": "boolean",
+              "value": true
+            },
+            {
+              "id": "b8ee427b-791a-4d2b-ae78-2aace7e4db2e",
+              "name": "date_reference",
+              "type": "string",
+              "value": ""
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "options": {}
+      },
+      "id": "d4e2a77d-3436-4a27-a127-2fb25d394a75",
+      "name": "Config",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        240,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "mode": "url",
+          "value": "={{ $('Config').first().json.url_google_sheet }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Sessions"
+        },
+        "options": {}
+      },
+      "id": "cb3c58ca-a0d1-41b6-a61e-a0fdc2fa98c2",
+      "name": "Lire les sessions",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        480,
+        200
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "mode": "url",
+          "value": "={{ $('Config').first().json.url_google_sheet }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Inscriptions"
+        },
+        "options": {}
+      },
+      "id": "fe9ff118-8842-4d33-aa63-f532afaa303f",
+      "name": "Lire les inscriptions",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        720,
+        200
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// Sends the end-of-course survey and, N days later, the follow-up survey, once per trainee.\n// Sessions older than the catch-up window are left alone, so switching the workflow on\n// does not survey years of past trainees.\nconst config = $('Config').first().json;\nconst jour = jourDeReference(config);\nconst aujourdHui = jour.toISODate();\nconst limite = jour.minus({ days: Number(config.rattrapage_jours) }).toISODate();\nconst sessions = indexerSessions();\nconst enquetes = {\n  chaud: { colonne: 'satisfaction_chaud_envoye', decalage: 0 },\n  froid: { colonne: 'satisfaction_froid_envoye', decalage: Number(config.jours_avant_questionnaire_froid) },\n};\n\nconst sorties = [];\nfor (const { json: inscription } of $('Lire les inscriptions').all()) {\n  const session = sessions[String(inscription.id_session ?? '').trim()];\n  if (!session || estAnnulee(inscription.statut) || estAnnulee(session.statut)) continue;\n  const fin = dateIso(session.date_fin);\n  if (!fin) continue;\n\n  for (const [type, enquete] of Object.entries(enquetes)) {\n    const echeance = DateTime.fromISO(fin).plus({ days: enquete.decalage }).toISODate();\n    if (echeance > aujourdHui || echeance < limite || estRenseigne(inscription[enquete.colonne])) continue;\n    if (!adresseValide(inscription.email)) {\n      sorties.push({ json: { valide: false, id_inscription: inscription.id_inscription, stagiaire: inscription.stagiaire, formation: session.formation, anomalie: `adresse e-mail invalide (questionnaire ${type})` } });\n      continue;\n    }\n    const valeurs = {\n      stagiaire: inscription.stagiaire,\n      formation: session.formation,\n      date_fin: dateLisible(fin),\n      // The registration id in the link ties each answer to its trainee and session.\n      lien: remplirModele(config[`lien_questionnaire_${type}`], { id_inscription: inscription.id_inscription, id_session: session.id_session }),\n    };\n    sorties.push({\n      json: {\n        valide: true,\n        type,\n        id_inscription: inscription.id_inscription,\n        email: String(inscription.email).trim(),\n        sujet: remplirModele(config[`sujet_${type}`], valeurs),\n        texte: remplirModele(config[`message_${type}`], valeurs),\n        lien: valeurs.lien,\n        colonne: enquete.colonne,\n        satisfaction_chaud_envoye: type === 'chaud' ? horodatage() : String(inscription.satisfaction_chaud_envoye ?? ''),\n        satisfaction_froid_envoye: type === 'froid' ? horodatage() : String(inscription.satisfaction_froid_envoye ?? ''),\n      },\n    });\n  }\n}\nreturn sorties;\n\n// --- Helpers ---\n// Reference day: the configured date when set (tests, replays), today otherwise.\nfunction jourDeReference(config) {\n  return config.date_reference\n    ? DateTime.fromISO(config.date_reference, { zone: 'Europe/Paris' })\n    : $today.setZone('Europe/Paris');\n}\n\n// Accepts 2027-03-17 or 17/03/2027 and returns an ISO date, or null.\nfunction dateIso(valeur) {\n  const texte = String(valeur ?? '').trim();\n  const francaise = texte.match(/^(\\d{2})\\/(\\d{2})\\/(\\d{4})$/);\n  const iso = francaise ? `${francaise[3]}-${francaise[2]}-${francaise[1]}` : texte.slice(0, 10);\n  return DateTime.fromISO(iso).isValid ? iso : null;\n}\n\nfunction estAnnulee(statut) {\n  return /annul|cancel/i.test(String(statut ?? ''));\n}\n\n// Replaces {tags} in a template; unknown tags are left visible so a typo shows in the preview.\nfunction remplirModele(modele, valeurs) {\n  return String(modele ?? '').replace(/\\{(\\w+)\\}/g, (balise, cle) => valeurs[cle] ?? balise);\n}\n\nfunction adresseValide(email) {\n  return /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(String(email ?? '').trim());\n}\n\n// A tracking cell counts as done when it holds anything but \"non\".\nfunction estRenseigne(valeur) {\n  const texte = String(valeur ?? '').trim().toLowerCase();\n  return texte !== '' && texte !== 'non';\n}\n\n// Timestamp written back to the sheet, in Paris time.\nfunction horodatage() {\n  return $now.setZone('Europe/Paris').toFormat('yyyy-MM-dd HH:mm');\n}\n\nfunction dateLisible(iso) {\n  return DateTime.fromISO(iso).setLocale('fr').toFormat('cccc d LLLL yyyy');\n}\n\n// Sessions by id, read once from the \"Sessions\" tab.\nfunction indexerSessions() {\n  return Object.fromEntries($('Lire les sessions').all().map((i) => [String(i.json.id_session ?? '').trim(), i.json]));\n}\n"
+      },
+      "id": "202dd325-cc86-4acd-a618-14623e5ef720",
+      "name": "Préparer les questionnaires",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        960,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "355eaff6-6ef3-4211-a3b7-cd822647bd7f",
+              "leftValue": "={{ $json.valide }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "16a74492-2102-46c6-a5a7-107ff6ac351b",
+      "name": "À envoyer ?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1200,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "974e50a2-90d3-4013-a41e-c38f4e1d310a",
+              "leftValue": "={{ $('Config').first().json.mode_test }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "e3016fb2-421a-4097-a12e-6357a049959f",
+      "name": "Mode test ?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1440,
+        100
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "f23915ab-0431-49bd-a0c1-3a20a1b1287f",
+      "name": "Aperçu sans envoi",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1680,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "fromEmail": "={{ $('Config').first().json.expediteur }}",
+        "toEmail": "={{ $json.email }}",
+        "subject": "={{ $json.sujet }}",
+        "emailFormat": "text",
+        "text": "={{ $json.texte }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "1d16d715-2e78-40b5-a16a-e50241709995",
+      "name": "Envoyer le questionnaire",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        1680,
+        200
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "mode": "url",
+          "value": "={{ $('Config').first().json.url_google_sheet }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Inscriptions"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "id_inscription": "={{ $('Préparer les questionnaires').item.json.id_inscription }}",
+            "satisfaction_chaud_envoye": "={{ $('Préparer les questionnaires').item.json.satisfaction_chaud_envoye }}",
+            "satisfaction_froid_envoye": "={{ $('Préparer les questionnaires').item.json.satisfaction_froid_envoye }}"
+          },
+          "matchingColumns": [
+            "id_inscription"
+          ],
+          "schema": [
+            {
+              "id": "id_inscription",
+              "displayName": "id_inscription",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "satisfaction_chaud_envoye",
+              "displayName": "satisfaction_chaud_envoye",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "satisfaction_froid_envoye",
+              "displayName": "satisfaction_froid_envoye",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "0f5e91f3-72df-46eb-a588-039e89a2bbad",
+      "name": "Noter l'envoi dans le tableau",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1920,
+        200
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "aggregate": "aggregateAllItemData",
+        "destinationFieldName": "signalements",
+        "options": {}
+      },
+      "id": "731c0020-c102-4655-a0a8-55252a7901e6",
+      "name": "Regrouper les signalements",
+      "type": "n8n-nodes-base.aggregate",
+      "typeVersion": 1,
+      "position": [
+        1440,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c6cfac37-096e-4180-a00f-2279221de8bc",
+              "leftValue": "={{ $('Config').first().json.mode_test }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "83a089d3-8e95-442e-ac9e-948e28fc5cc7",
+      "name": "Mode test ? (signalements)",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1680,
+        400
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "d9d32767-3614-4eee-a599-78d87527c086",
+      "name": "Aperçu des signalements",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1920,
+        340
+      ]
+    },
+    {
+      "parameters": {
+        "fromEmail": "={{ $('Config').first().json.expediteur }}",
+        "toEmail": "={{ $('Config').first().json.equipe }}",
+        "subject": "=Questionnaires de satisfaction non envoyés",
+        "emailFormat": "text",
+        "text": "={{ 'Ces questionnaires n\\'ont pas pu partir :\\n' + $json.signalements.map(s => '- ' + s.id_inscription + ' (' + s.stagiaire + ', ' + s.formation + ') : ' + s.anomalie).join('\\n') }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "e6bc039c-5f62-46fe-abdb-8bcaff7a0b47",
+      "name": "Prévenir l'équipe",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        1920,
+        500
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "content": "## Configuration\nTout ce qui change d'un client à l'autre est dans **Config**.\n\n`mode_test` à `true` : le workflow calcule tout et s'arrête sur **Aperçu sans envoi**, sans rien envoyer. Le passer à `false` une fois le résultat vérifié.\n\n`date_reference` vide = aujourd'hui. Une date (AAAA-MM-JJ) permet de rejouer un jour précis.",
+        "height": 300,
+        "width": 380,
+        "color": 7
+      },
+      "id": "eab3e85d-5d4a-4484-a9be-73a12528187b",
+      "name": "Note 1",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        160,
+        -320
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Deux questionnaires\n**À chaud** le jour de la fin de session. **À froid** `jours_avant_questionnaire_froid` jours après. L'identifiant d'inscription est ajouté au lien (`{id_inscription}`) pour relier chaque réponse à son stagiaire.\n\nLes sessions plus anciennes que `rattrapage_jours` sont ignorées : activer le workflow ne relance pas tout l'historique.",
+        "height": 280,
+        "width": 460,
+        "color": 7
+      },
+      "id": "6cc486b7-d8c6-4c2c-add3-82f5eaddb03c",
+      "name": "Note 2",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        960,
+        -340
+      ]
+    }
+  ],
+  "connections": {
+    "Chaque jour à 17 h": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lancer à la main": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config": {
+      "main": [
+        [
+          {
+            "node": "Lire les sessions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lire les sessions": {
+      "main": [
+        [
+          {
+            "node": "Lire les inscriptions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lire les inscriptions": {
+      "main": [
+        [
+          {
+            "node": "Préparer les questionnaires",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Préparer les questionnaires": {
+      "main": [
+        [
+          {
+            "node": "À envoyer ?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "À envoyer ?": {
+      "main": [
+        [
+          {
+            "node": "Mode test ?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Regrouper les signalements",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mode test ?": {
+      "main": [
+        [
+          {
+            "node": "Aperçu sans envoi",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Envoyer le questionnaire",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Envoyer le questionnaire": {
+      "main": [
+        [
+          {
+            "node": "Noter l'envoi dans le tableau",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Regrouper les signalements": {
+      "main": [
+        [
+          {
+            "node": "Mode test ? (signalements)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mode test ? (signalements)": {
+      "main": [
+        [
+          {
+            "node": "Aperçu des signalements",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prévenir l'équipe",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Europe/Paris",
+    "saveManualExecutions": true,
+    "saveDataSuccessExecution": "none"
+  },
+  "pinData": {},
+  "tags": [
+    {
+      "name": "formation"
+    },
+    {
+      "name": "qualité"
+    }
+  ]
+}
