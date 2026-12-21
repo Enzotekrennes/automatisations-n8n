@@ -170,7 +170,7 @@ async function executer(scenario, index, ports) {
 
 // --- Scenarios ---------------------------------------------------------------
 
-const secteurs = await Promise.all(['conciergerie', 'formation'].map((nom) => import(`./scenarios/${nom}.mjs`)));
+const secteurs = await Promise.all(['conciergerie', 'formation', 'btp'].map((nom) => import(`./scenarios/${nom}.mjs`)));
 const scenarios = secteurs.flatMap(({ secteur, scenarios }) => scenarios.map((scenario) => ({ ...scenario, secteur })));
 
 // --- Run ---------------------------------------------------------------------

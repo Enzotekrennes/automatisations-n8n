@@ -1,0 +1,566 @@
+{
+  "name": "BTP – Rappel d'intervention et feuilles de route (chaque jour ouvré)",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 16
+            }
+          ]
+        }
+      },
+      "id": "ac265dc0-7b23-407c-a8f5-1f9a8e7030d8",
+      "name": "Chaque jour à 16 h",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        100
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "f1ecce01-22bf-47b6-a86f-5ce231aca7cb",
+      "name": "Lancer à la main",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "manual",
+        "assignments": {
+          "assignments": [
+            {
+              "id": "d6a141ad-feb8-43f1-aa17-95c912675254",
+              "name": "url_google_sheet",
+              "type": "string",
+              "value": "https://docs.google.com/spreadsheets/d/A_REMPLACER"
+            },
+            {
+              "id": "d1bcd673-6525-4cc2-a111-86240df0337b",
+              "name": "jours_travailles",
+              "type": "array",
+              "value": "[\n  1,\n  2,\n  3,\n  4,\n  5\n]"
+            },
+            {
+              "id": "09a02e81-0c99-4b01-a527-0686369844d0",
+              "name": "sujet_rappel",
+              "type": "string",
+              "value": "Rappel : notre intervention {date}"
+            },
+            {
+              "id": "2ce4cd0f-1ae9-4b55-a9ed-954ee4d33cb9",
+              "name": "message_rappel",
+              "type": "string",
+              "value": "Bonjour {client},\n\nNous vous confirmons notre passage {date}, créneau {creneau}, au {adresse}, pour : {nature}.\n\nVotre technicien : {technicien}. Merci de prévoir un accès dégagé à la zone de travail.\n\nUn empêchement ? Appelez-nous au {telephone}.\n\n{entreprise}"
+            },
+            {
+              "id": "02ca97c5-df26-4d4c-afb5-fd7a51b6ae29",
+              "name": "planning",
+              "type": "string",
+              "value": "planning@example.com"
+            },
+            {
+              "id": "09b75699-7b90-4427-a7a4-3138f5b38945",
+              "name": "entreprise",
+              "type": "string",
+              "value": "Rénovation Fictive"
+            },
+            {
+              "id": "6f673762-fabd-465c-ab1f-5d6f4e8df644",
+              "name": "telephone",
+              "type": "string",
+              "value": "04 00 00 00 00"
+            },
+            {
+              "id": "5b9896eb-1e8c-4519-a6e1-3d654aed6e25",
+              "name": "expediteur",
+              "type": "string",
+              "value": "contact@example.com"
+            },
+            {
+              "id": "92abd165-7fd6-4282-ac87-7e4fc91aa486",
+              "name": "mode_test",
+              "type": "boolean",
+              "value": true
+            },
+            {
+              "id": "b8ee427b-791a-4d2b-ae78-2aace7e4db2e",
+              "name": "date_reference",
+              "type": "string",
+              "value": ""
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "options": {}
+      },
+      "id": "d3247f1b-809e-4922-a25e-6b64f9c64c6f",
+      "name": "Config",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        240,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "mode": "url",
+          "value": "={{ $('Config').first().json.url_google_sheet }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Interventions"
+        },
+        "options": {}
+      },
+      "id": "bea8595f-10bc-41b5-a751-db2de9bff527",
+      "name": "Lire les interventions",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        480,
+        200
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// Prepares the next working day: a reminder to each client and a route sheet per technician.\n// On the last working day of the week, it covers everything up to the next working day.\nconst config = $('Config').first().json;\nconst jour = jourDeReference(config);\nconst aujourdHui = jour.toISODate();\nconst joursTravailles = config.jours_travailles.map(Number);\nlet prochain = jour.plus({ days: 1 });\nwhile (!joursTravailles.includes(prochain.weekday)) prochain = prochain.plus({ days: 1 });\nconst jusquA = prochain.toISODate();\n\nconst interventions = $('Lire les interventions').all()\n  .map(({ json }) => ({ ...json, jour: dateIso(json.date) }))\n  .filter((i) => i.jour && i.jour > aujourdHui && i.jour <= jusquA && !estAnnulee(i.statut))\n  .sort((a, b) => a.jour.localeCompare(b.jour) || heureDebut(a.creneau) - heureDebut(b.creneau));\n\nconst sorties = [];\nconst anomalies = [];\nconst tournees = {};\nfor (const intervention of interventions) {\n  const valeurs = {\n    client: intervention.client,\n    date: dateLisible(intervention.jour),\n    creneau: intervention.creneau,\n    adresse: intervention.adresse,\n    nature: intervention.nature,\n    technicien: intervention.technicien,\n    entreprise: config.entreprise,\n    telephone: config.telephone,\n  };\n  (tournees[String(intervention.technicien ?? '').trim() || 'non attribué'] ??= []).push(intervention);\n  if (estRenseigne(intervention.rappel_envoye)) continue;\n  if (!adresseValide(intervention.email)) {\n    anomalies.push(`${intervention.id_intervention} (${intervention.client}, ${valeurs.date}, ${intervention.creneau}) : pas d'adresse e-mail valide, prévenir au ${intervention.telephone || 'numéro inconnu'}`);\n    continue;\n  }\n  sorties.push({ json: {\n    type: 'client', id_intervention: intervention.id_intervention, email: String(intervention.email).trim(), rappel_envoye: horodatage(),\n    sujet: remplirModele(config.sujet_rappel, valeurs),\n    texte: remplirModele(config.message_rappel, valeurs),\n  } });\n}\n\nfor (const [technicien, liste] of Object.entries(tournees)) {\n  const email = liste[0].email_technicien;\n  if (!adresseValide(email)) {\n    anomalies.push(`feuille de route de ${technicien} non envoyée : adresse e-mail manquante ou invalide`);\n    continue;\n  }\n  const lignes = liste.map((i) => [dateLisible(i.jour), i.creneau, i.client, i.adresse, i.telephone, i.nature]);\n  sorties.push({ json: {\n    type: 'feuille_de_route', technicien, email: String(email).trim(), interventions: liste.map((i) => i.id_intervention),\n    sujet: `Feuille de route : ${liste.length} intervention(s) jusqu'au ${dateLisible(jusquA)}`,\n    texte: [`Bonjour ${technicien},`, '', 'Tes interventions :', ...liste.map((i) => `- ${dateLisible(i.jour)}, ${i.creneau} : ${i.client}, ${i.adresse} (${i.telephone}) - ${i.nature}`)].join('\\n'),\n    html: `<p>Bonjour ${echapper(technicien)},</p><p>Tes interventions :</p>${tableauHtml(['Jour', 'Créneau', 'Client', 'Adresse', 'Téléphone', 'Travaux'], lignes)}`,\n  } });\n}\n\nif (anomalies.length) {\n  sorties.push({ json: {\n    type: 'synthese', email: config.planning, anomalies,\n    sujet: 'Interventions à vérifier avant demain',\n    texte: ['Points à régler pour les interventions à venir :', ...anomalies.map((a) => `- ${a}`)].join('\\n'),\n  } });\n}\nreturn sorties;\n\n// \"8 h 30 - 10 h\" -> 8.5, to order a technician's day.\nfunction heureDebut(creneau) {\n  const [, heures, minutes] = String(creneau ?? '').match(/(\\d{1,2})\\s*h\\s*(\\d{2})?/) ?? [];\n  return heures ? Number(heures) + Number(minutes ?? 0) / 60 : 99;\n}\n\n// --- Helpers ---\n// Reference day: the configured date when set (tests, replays), today otherwise.\nfunction jourDeReference(config) {\n  return config.date_reference\n    ? DateTime.fromISO(config.date_reference, { zone: 'Europe/Paris' })\n    : $today.setZone('Europe/Paris');\n}\n\n// Accepts 2027-03-17 or 17/03/2027 and returns an ISO date, or null.\nfunction dateIso(valeur) {\n  const texte = String(valeur ?? '').trim();\n  const francaise = texte.match(/^(\\d{2})\\/(\\d{2})\\/(\\d{4})$/);\n  const iso = francaise ? `${francaise[3]}-${francaise[2]}-${francaise[1]}` : texte.slice(0, 10);\n  return DateTime.fromISO(iso).isValid ? iso : null;\n}\n\nfunction estAnnulee(statut) {\n  return /annul|cancel/i.test(String(statut ?? ''));\n}\n\nfunction echapper(texte) {\n  return String(texte ?? '').replace(/[&<>\"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;' })[c]);\n}\n\nfunction tableauHtml(entetes, lignes) {\n  const tete = entetes.map((e) => `<th style=\"text-align:left;padding:4px 8px;border-bottom:1px solid #ccc\">${echapper(e)}</th>`).join('');\n  const corps = lignes\n    .map((l) => `<tr>${l.map((c) => `<td style=\"padding:4px 8px;border-bottom:1px solid #eee\">${echapper(c)}</td>`).join('')}</tr>`)\n    .join('');\n  return `<table style=\"border-collapse:collapse;font-family:sans-serif;font-size:14px\"><thead><tr>${tete}</tr></thead><tbody>${corps}</tbody></table>`;\n}\n\n// Replaces {tags} in a template; unknown tags are left visible so a typo shows in the preview.\nfunction remplirModele(modele, valeurs) {\n  return String(modele ?? '').replace(/\\{(\\w+)\\}/g, (balise, cle) => valeurs[cle] ?? balise);\n}\n\nfunction adresseValide(email) {\n  return /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(String(email ?? '').trim());\n}\n\n// A tracking cell counts as done when it holds anything but \"non\".\nfunction estRenseigne(valeur) {\n  const texte = String(valeur ?? '').trim().toLowerCase();\n  return texte !== '' && texte !== 'non';\n}\n\n// Timestamp written back to the sheet, in Paris time.\nfunction horodatage() {\n  return $now.setZone('Europe/Paris').toFormat('yyyy-MM-dd HH:mm');\n}\n\nfunction dateLisible(iso) {\n  return DateTime.fromISO(iso).setLocale('fr').toFormat('cccc d LLLL yyyy');\n}\n"
+      },
+      "id": "a6087484-7856-4550-ae6e-8b36fc119452",
+      "name": "Préparer le lendemain",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "7a5a9f0c-e995-4701-a23a-cff3a1037c68",
+              "leftValue": "={{ $json.type }}",
+              "rightValue": "client",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "3e33604c-fadb-4593-ac33-77b23a4f16f2",
+      "name": "Rappel client ?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        960,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "974e50a2-90d3-4013-a41e-c38f4e1d310a",
+              "leftValue": "={{ $('Config').first().json.mode_test }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "d918354c-7385-4669-ad1a-ec4039c8a9b2",
+      "name": "Mode test ?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1200,
+        100
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "34967171-0ec5-4830-a3f5-6eca9f70713c",
+      "name": "Aperçu sans envoi",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1440,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "fromEmail": "={{ $('Config').first().json.expediteur }}",
+        "toEmail": "={{ $json.email }}",
+        "subject": "={{ $json.sujet }}",
+        "emailFormat": "text",
+        "text": "={{ $json.texte }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "ab787c9f-a24a-486c-a7b4-1f23870a9898",
+      "name": "Envoyer le rappel au client",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        1440,
+        200
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "mode": "url",
+          "value": "={{ $('Config').first().json.url_google_sheet }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Interventions"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "id_intervention": "={{ $('Préparer le lendemain').item.json.id_intervention }}",
+            "rappel_envoye": "={{ $('Préparer le lendemain').item.json.rappel_envoye }}"
+          },
+          "matchingColumns": [
+            "id_intervention"
+          ],
+          "schema": [
+            {
+              "id": "id_intervention",
+              "displayName": "id_intervention",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "rappel_envoye",
+              "displayName": "rappel_envoye",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "413d5b34-bde7-4a22-a518-f473cb920eca",
+      "name": "Noter l'envoi dans le tableau",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1680,
+        200
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "ca30de8c-0544-4ea7-a45c-d80e07312936",
+              "leftValue": "={{ $('Config').first().json.mode_test }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "17413205-0720-4c19-aecb-2ebc603daf00",
+      "name": "Mode test ? (autres envois)",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1200,
+        400
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "0e03af0f-0d1b-4422-a498-5abf729a2eb7",
+      "name": "Aperçu des feuilles de route",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1440,
+        340
+      ]
+    },
+    {
+      "parameters": {
+        "fromEmail": "={{ $('Config').first().json.expediteur }}",
+        "toEmail": "={{ $json.email }}",
+        "subject": "={{ $json.sujet }}",
+        "emailFormat": "both",
+        "text": "={{ $json.texte }}",
+        "html": "={{ $json.html }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "444a7c2a-7426-4474-abf5-703fa5b38b3d",
+      "name": "Envoyer la feuille de route",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        1440,
+        500
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "content": "## Configuration\nTout ce qui change d'un client à l'autre est dans **Config**.\n\n`mode_test` à `true` : le workflow calcule tout et s'arrête sur **Aperçu sans envoi**, sans rien envoyer. Le passer à `false` une fois le résultat vérifié.\n\n`date_reference` vide = aujourd'hui. Une date (AAAA-MM-JJ) permet de rejouer un jour précis.",
+        "height": 300,
+        "width": 380,
+        "color": 7
+      },
+      "id": "3bb99a5c-5f13-4585-a62d-39a78dde3deb",
+      "name": "Note 1",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        160,
+        -320
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Lecture du tableau\nOnglet **Interventions** du Google Sheet de l'entreprise. Les colonnes de suivi (dates d'envoi) sont remplies par le workflow : rien n'est envoyé deux fois.",
+        "height": 140,
+        "width": 360,
+        "color": 7
+      },
+      "id": "4d95553c-4353-4df2-a53d-8b0dc7eab379",
+      "name": "Note 2",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        560,
+        -120
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Le lendemain\nCouvre les interventions jusqu'au prochain jour travaillé (`jours_travailles`, 1 = lundi) : le vendredi, samedi, dimanche et lundi sont préparés.\nChaque client reçoit un rappel, chaque technicien sa feuille de route triée par heure. Un client sans e-mail est signalé au `planning` avec son téléphone.",
+        "height": 260,
+        "width": 480,
+        "color": 7
+      },
+      "id": "dbaae539-935c-4569-a5b8-dee0c6a326f5",
+      "name": "Note 3",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        960,
+        -320
+      ]
+    }
+  ],
+  "connections": {
+    "Chaque jour à 16 h": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lancer à la main": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config": {
+      "main": [
+        [
+          {
+            "node": "Lire les interventions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lire les interventions": {
+      "main": [
+        [
+          {
+            "node": "Préparer le lendemain",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Préparer le lendemain": {
+      "main": [
+        [
+          {
+            "node": "Rappel client ?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Rappel client ?": {
+      "main": [
+        [
+          {
+            "node": "Mode test ?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Mode test ? (autres envois)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mode test ?": {
+      "main": [
+        [
+          {
+            "node": "Aperçu sans envoi",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Envoyer le rappel au client",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Envoyer le rappel au client": {
+      "main": [
+        [
+          {
+            "node": "Noter l'envoi dans le tableau",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mode test ? (autres envois)": {
+      "main": [
+        [
+          {
+            "node": "Aperçu des feuilles de route",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Envoyer la feuille de route",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Europe/Paris",
+    "saveManualExecutions": true,
+    "saveDataSuccessExecution": "none"
+  },
+  "pinData": {},
+  "tags": [
+    {
+      "name": "btp"
+    },
+    {
+      "name": "planning"
+    }
+  ]
+}

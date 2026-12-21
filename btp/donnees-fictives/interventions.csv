@@ -1,0 +1,9 @@
+id_intervention,date,creneau,client,email,telephone,adresse,nature,technicien,email_technicien,statut,rappel_envoye
+T01,2027-03-16,8 h - 10 h,Martine Durand,martine.durand@example.com,06 00 00 00 01,"12 rue des Lilas, 69003 Lyon",Recherche de fuite,Karim,karim@example.com,confirmée,
+T02,2027-03-16,14 h - 16 h,Paul Petit,paul.petit@example.com,06 00 00 00 02,"4 avenue Fictive, 69006 Lyon",Pose du tableau électrique,Karim,karim@example.com,confirmée,
+T03,2027-03-16,10 h - 12 h,Sophie Lambert,sophie.lambert@example.com,06 00 00 00 03,"9 place Imaginaire, 69002 Lyon",Métré peinture,Nadia,nadia@example.com,annulée,
+T04,2027-03-16,10 h 30 - 12 h,Jean Morel,,06 00 00 00 04,"21 chemin du Moulin, 69110 Sainte-Foy-lès-Lyon",Remplacement d'un mitigeur,Karim,karim@example.com,confirmée,
+T05,16/03/2027,13 h - 17 h,SCI Les Tilleuls,gestion@tilleuls.example.com,04 00 00 00 05,"3 allée des Tilleuls, 69008 Lyon",Reprise des enduits,Paul,paul@example.com,confirmée,2027-03-12 16:00
+T06,2027-03-17,8 h - 12 h,Hugo Fontaine,hugo.fontaine@example.com,06 00 00 00 06,"7 rue Fictive, 69007 Lyon",Finitions parquet,Paul,paul@example.com,confirmée,
+T07,2027-03-22,9 h - 11 h,Louis Girard,louis.girard@example.com,06 00 00 00 07,"18 rue des Combles, 69004 Lyon",Visite technique isolation,Nadia,nadia@example.com,confirmée,
+T08,2027-03-20,9 h - 12 h,Emma Robin,emma.robin@example.com,06 00 00 00 08,"2 impasse Imaginaire, 69005 Lyon",Dépannage volet roulant,Paul,paul@example.com,confirmée,

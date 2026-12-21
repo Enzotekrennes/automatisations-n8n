@@ -1,0 +1,9 @@
+id_devis,client,email,objet,montant_ht,date_envoi,validite_jours,statut,relance_1,relance_2,suivi_par
+D01,Martine Durand,martine.durand@example.com,Rénovation de la salle de bain,8450,2027-03-08,30,envoyé,,,Karim
+D02,Paul Petit,paul.petit@example.com,Remplacement du tableau électrique,1890,2027-03-01,30,envoyé,2027-03-08 10:00,,Karim
+D03,Sophie Lambert,sophie.lambert@example.com,Peinture du séjour,2300,2027-03-10,30,envoyé,,,Nadia
+D04,SCI Les Tilleuls,gestion@tilleuls.example.com,Réfection des parties communes,14200,2027-02-10,30,envoyé,2027-02-17 10:00,2027-02-24 10:00,Nadia
+D05,Hugo Fontaine,hugo.fontaine@example.com,Pose de parquet,3100,2027-03-01,30,accepté,,,Karim
+D06,Inès Mercier,ines.mercier@exemple,Création d'une douche à l'italienne,5600,2027-03-08,30,envoyé,,,Nadia
+D07,Louis Girard,louis.girard@example.com,Isolation des combles,4100,05/03/2027,30,envoyé,,,Karim
+D08,Emma Robin,emma.robin@example.com,Changement de fenêtres,6700,2027-02-20,30,refusé,2027-02-27 10:00,,Nadia

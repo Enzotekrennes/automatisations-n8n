@@ -1,0 +1,8 @@
+id_chantier,client,email,chantier,montant_travaux_ttc,retenue_pct,date_reception,reserves_levees,retenue_liberee,demande_liberation
+C01,SCI Les Tilleuls,gestion@tilleuls.example.com,Ravalement de la façade,24000,5,2026-03-10,oui,,
+C02,Cabinet Imaginaire,compta@cabinet.example.com,Aménagement des bureaux,18600,5,2026-03-20,oui,,
+C03,Boulangerie Fictive,compta@boulangerie.example.com,Rénovation du fournil,31200,5,2026-02-01,non,,
+C04,Garage Fictif,compta@garage.example.com,Extension de l'atelier,42000,5,2026-01-15,oui,,2027-02-01 08:30
+C05,Hôtel Fictif,direction@hotel.example.com,Salles de bain des chambres,56000,5,2025-11-02,oui,oui,2026-11-05 08:30
+C06,Résidence Imaginaire,syndic@residence.example.com,Peinture des circulations,15800,5,2025-12-01,oui,,2027-03-01 08:30
+C07,Mairie Fictive,services.techniques@mairie.example.com,Rénovation de l'école,64000,0,2026-02-15,oui,,

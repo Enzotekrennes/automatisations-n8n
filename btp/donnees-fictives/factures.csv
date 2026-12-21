@@ -1,0 +1,10 @@
+id_facture,client,email,type_client,objet,montant_ttc,montant_regle,date_facture,date_echeance,statut,relance_1,relance_2,transmis_contentieux
+F01,Boulangerie Fictive,compta@boulangerie.example.com,professionnel,Mise aux normes électriques,2400,,2027-02-10,2027-03-12,,,,
+F02,Paul Petit,paul.petit@example.com,particulier,Dépannage chauffe-eau,850,,2027-01-29,2027-02-28,,2027-03-03 09:00,,
+F03,SCI Les Tilleuls,gestion@tilleuls.example.com,professionnel,Peinture de la cage d'escalier,5200,2000,2027-01-11,2027-02-10,,2027-02-13 09:00,2027-02-25 09:00,
+F04,Hugo Fontaine,hugo.fontaine@example.com,particulier,Pose de parquet,3720,3720,2027-02-01,2027-03-03,payée,,,
+F05,Martine Durand,martine.durand@example.com,particulier,Acompte salle de bain,2535,,2027-03-05,2027-03-20,,,,
+F06,Garage Fictif,compta@garage,professionnel,Éclairage de l'atelier,1320,,2027-01-30,2027-03-01,,,,
+F07,Cabinet Imaginaire,compta@cabinet.example.com,professionnel,Pose de cloisons,4560,4560,2027-02-01,2027-03-03,,,,
+F08,Sophie Lambert,sophie.lambert@example.com,particulier,Petits travaux,420,,2027-02-11,13/03/2027,,,,
+F09,Cabinet Imaginaire,compta@cabinet.example.com,professionnel,Remplacement des radiateurs,1800,,2027-01-29,2027-02-28,,2027-03-03 09:00,,

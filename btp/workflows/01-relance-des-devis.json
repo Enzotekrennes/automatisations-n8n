@@ -1,0 +1,636 @@
+{
+  "name": "BTP – Relance des devis sans réponse (chaque jour)",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 10
+            }
+          ]
+        }
+      },
+      "id": "5e4ebdf6-ce28-4d9d-a618-2ef720ec75f9",
+      "name": "Chaque jour à 10 h",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        100
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "ae199892-c743-4333-a3be-d177833e4505",
+      "name": "Lancer à la main",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "manual",
+        "assignments": {
+          "assignments": [
+            {
+              "id": "d6a141ad-feb8-43f1-aa17-95c912675254",
+              "name": "url_google_sheet",
+              "type": "string",
+              "value": "https://docs.google.com/spreadsheets/d/A_REMPLACER"
+            },
+            {
+              "id": "5874b205-2e4e-4f28-a2ba-0943ac674b27",
+              "name": "jours_relance_1",
+              "type": "number",
+              "value": 7
+            },
+            {
+              "id": "1f74d8f9-d98a-40d9-a507-c341cfb30328",
+              "name": "jours_relance_2",
+              "type": "number",
+              "value": 14
+            },
+            {
+              "id": "7a80fcf9-b74c-4e74-a94d-e1edfa14dc55",
+              "name": "validite_jours_defaut",
+              "type": "number",
+              "value": 30
+            },
+            {
+              "id": "77ceae5e-2cb6-4970-ad6d-429a325fb18f",
+              "name": "sujet_relance_1",
+              "type": "string",
+              "value": "Votre devis {numero} : {objet}"
+            },
+            {
+              "id": "9d56aa55-1f46-4d6d-a818-6ca5c65e1dc4",
+              "name": "message_relance_1",
+              "type": "string",
+              "value": "Bonjour {client},\n\nJe reviens vers vous au sujet du devis {numero} pour {objet} ({montant} HT), envoyé le {date_envoi}.\n\nAvez-vous pu en prendre connaissance ? Je reste disponible pour en parler ou l'ajuster à votre budget.\n\nCordialement,\n{entreprise}\n{telephone}"
+            },
+            {
+              "id": "6b40e15e-5d15-4730-ab82-2e0d9787689a",
+              "name": "sujet_relance_2",
+              "type": "string",
+              "value": "Devis {numero} : avez-vous pris votre décision ?"
+            },
+            {
+              "id": "7e46147f-2bfb-4e81-a7b6-894eab0e06ba",
+              "name": "message_relance_2",
+              "type": "string",
+              "value": "Bonjour {client},\n\nSans nouvelles de votre part, je me permets de vous relancer pour le devis {numero} ({objet}).\n\nSi le projet tient toujours, nous pouvons caler une date d'intervention dès votre accord. Si vous avez choisi une autre solution, un simple mot suffit : je classerai le dossier.\n\nCordialement,\n{entreprise}\n{telephone}"
+            },
+            {
+              "id": "09b75699-7b90-4427-a7a4-3138f5b38945",
+              "name": "entreprise",
+              "type": "string",
+              "value": "Rénovation Fictive"
+            },
+            {
+              "id": "6f673762-fabd-465c-ab1f-5d6f4e8df644",
+              "name": "telephone",
+              "type": "string",
+              "value": "04 00 00 00 00"
+            },
+            {
+              "id": "4b7870e7-3e6c-44de-a363-6ef6ed6b486b",
+              "name": "equipe",
+              "type": "string",
+              "value": "bureau@example.com"
+            },
+            {
+              "id": "5b9896eb-1e8c-4519-a6e1-3d654aed6e25",
+              "name": "expediteur",
+              "type": "string",
+              "value": "contact@example.com"
+            },
+            {
+              "id": "92abd165-7fd6-4282-ac87-7e4fc91aa486",
+              "name": "mode_test",
+              "type": "boolean",
+              "value": true
+            },
+            {
+              "id": "b8ee427b-791a-4d2b-ae78-2aace7e4db2e",
+              "name": "date_reference",
+              "type": "string",
+              "value": ""
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "options": {}
+      },
+      "id": "22e5b435-2250-400c-a26a-a6c3c08f1ddf",
+      "name": "Config",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        240,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "mode": "url",
+          "value": "={{ $('Config').first().json.url_google_sheet }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Devis"
+        },
+        "options": {}
+      },
+      "id": "d2a2e8a2-30d4-49b1-ac63-58d802c58121",
+      "name": "Lire les devis",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        480,
+        200
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// Follows up quotes still unanswered: first reminder, second reminder, then hands the\n// expired quote over to the team so it can be closed or renewed.\nconst config = $('Config').first().json;\nconst aujourdHui = jourDeReference(config).toISODate();\n\nconst sorties = [];\nfor (const { json: devis } of $('Lire les devis').all()) {\n  const statut = String(devis.statut ?? '').trim();\n  if (statut && !/^envoy/i.test(statut)) continue;\n  const envoi = dateIso(devis.date_envoi);\n  if (!envoi) continue;\n  const age = ecartJours(envoi, aujourdHui);\n  const valeurs = {\n    client: devis.client,\n    objet: devis.objet,\n    numero: devis.id_devis,\n    montant: euros(nombre(devis.montant_ht)),\n    date_envoi: dateLisible(envoi),\n    entreprise: config.entreprise,\n    telephone: config.telephone,\n  };\n  const suivi = { id_devis: devis.id_devis, client: devis.client, statut: devis.statut, relance_1: devis.relance_1, relance_2: devis.relance_2 };\n\n  // Past its validity, the quote goes to the team once and is marked as expired.\n  const validite = nombre(devis.validite_jours) || Number(config.validite_jours_defaut);\n  if (age > validite) {\n    sorties.push({ json: {\n      ...suivi, valide: true, type: 'expiration', email: config.equipe, statut: 'expiré',\n      sujet: `Devis ${devis.id_devis} expiré sans réponse : ${devis.client}`,\n      texte: `Le devis ${devis.id_devis} (${devis.objet}, ${valeurs.montant} HT) envoyé à ${devis.client} le ${valeurs.date_envoi} a dépassé sa validité de ${validite} jours sans réponse, malgré ${[devis.relance_1, devis.relance_2].filter(estRenseigne).length} relance(s).\\n\\nÀ rappeler par téléphone, à refaire, ou à classer comme perdu. Suivi par : ${devis.suivi_par || 'non précisé'}.`,\n    } });\n    continue;\n  }\n\n  // At most one reminder per run, and the second one leaves time after the first.\n  let etape = null;\n  if (!estRenseigne(devis.relance_1) && age >= Number(config.jours_relance_1)) etape = 1;\n  else if (estRenseigne(devis.relance_1) && !estRenseigne(devis.relance_2) && age >= Number(config.jours_relance_2)\n    && ecartJours(jourSeul(devis.relance_1), aujourdHui) >= Number(config.jours_relance_2) - Number(config.jours_relance_1)) etape = 2;\n  if (!etape) continue;\n\n  if (!adresseValide(devis.email)) {\n    sorties.push({ json: { ...suivi, valide: false, anomalie: `adresse e-mail invalide, relance ${etape} à faire par téléphone` } });\n    continue;\n  }\n  sorties.push({ json: {\n    ...suivi, valide: true, type: `relance_${etape}`, email: String(devis.email).trim(), [`relance_${etape}`]: horodatage(),\n    sujet: remplirModele(config[`sujet_relance_${etape}`], valeurs),\n    texte: remplirModele(config[`message_relance_${etape}`], valeurs),\n  } });\n}\nreturn sorties;\n\n// --- Helpers ---\n// Reference day: the configured date when set (tests, replays), today otherwise.\nfunction jourDeReference(config) {\n  return config.date_reference\n    ? DateTime.fromISO(config.date_reference, { zone: 'Europe/Paris' })\n    : $today.setZone('Europe/Paris');\n}\n\n// Spreadsheet cells come back as text: accepts \"1 234,50\", \"1234.5\" or a number.\nfunction nombre(valeur) {\n  if (typeof valeur === 'number') return valeur;\n  const texte = String(valeur ?? '').replace(/\\s/g, '').replace(',', '.');\n  return texte === '' ? NaN : Number(texte);\n}\n\n// Accepts 2027-03-17 or 17/03/2027 and returns an ISO date, or null.\nfunction dateIso(valeur) {\n  const texte = String(valeur ?? '').trim();\n  const francaise = texte.match(/^(\\d{2})\\/(\\d{2})\\/(\\d{4})$/);\n  const iso = francaise ? `${francaise[3]}-${francaise[2]}-${francaise[1]}` : texte.slice(0, 10);\n  return DateTime.fromISO(iso).isValid ? iso : null;\n}\n\nfunction euros(montant) {\n  return montant.toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' });\n}\n\n// Replaces {tags} in a template; unknown tags are left visible so a typo shows in the preview.\nfunction remplirModele(modele, valeurs) {\n  return String(modele ?? '').replace(/\\{(\\w+)\\}/g, (balise, cle) => valeurs[cle] ?? balise);\n}\n\nfunction adresseValide(email) {\n  return /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(String(email ?? '').trim());\n}\n\n// A tracking cell counts as done when it holds anything but \"non\".\nfunction estRenseigne(valeur) {\n  const texte = String(valeur ?? '').trim().toLowerCase();\n  return texte !== '' && texte !== 'non';\n}\n\n// Timestamp written back to the sheet, in Paris time.\nfunction horodatage() {\n  return $now.setZone('Europe/Paris').toFormat('yyyy-MM-dd HH:mm');\n}\n\nfunction dateLisible(iso) {\n  return DateTime.fromISO(iso).setLocale('fr').toFormat('cccc d LLLL yyyy');\n}\n\n// Whole days from one ISO date to another (negative when \"a\" is earlier).\nfunction ecartJours(de, a) {\n  return Math.round(DateTime.fromISO(a).diff(DateTime.fromISO(de), 'days').days);\n}\n\n// Keeps the first characters of a cell as an ISO date, empty when it is not a date.\nfunction jourSeul(valeur) {\n  return dateIso(valeur) ?? '';\n}\n"
+      },
+      "id": "d23c7511-0a44-4462-a206-8e0fe5e9b632",
+      "name": "Préparer les relances",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "355eaff6-6ef3-4211-a3b7-cd822647bd7f",
+              "leftValue": "={{ $json.valide }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "38293d89-bb4c-496f-ad05-2df34b5598c0",
+      "name": "À envoyer ?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        960,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "974e50a2-90d3-4013-a41e-c38f4e1d310a",
+              "leftValue": "={{ $('Config').first().json.mode_test }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "450b52af-3e7d-4887-ad95-21439a6bd973",
+      "name": "Mode test ?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1200,
+        100
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "85ea390d-06ad-4adb-a839-767fa4769f40",
+      "name": "Aperçu sans envoi",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1440,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "fromEmail": "={{ $('Config').first().json.expediteur }}",
+        "toEmail": "={{ $json.email }}",
+        "subject": "={{ $json.sujet }}",
+        "emailFormat": "text",
+        "text": "={{ $json.texte }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "b08df9f6-f8d1-4f0e-a347-41ff82d06b3d",
+      "name": "Envoyer",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        1440,
+        200
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "mode": "url",
+          "value": "={{ $('Config').first().json.url_google_sheet }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Devis"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "id_devis": "={{ $('Préparer les relances').item.json.id_devis }}",
+            "statut": "={{ $('Préparer les relances').item.json.statut }}",
+            "relance_1": "={{ $('Préparer les relances').item.json.relance_1 }}",
+            "relance_2": "={{ $('Préparer les relances').item.json.relance_2 }}"
+          },
+          "matchingColumns": [
+            "id_devis"
+          ],
+          "schema": [
+            {
+              "id": "id_devis",
+              "displayName": "id_devis",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "statut",
+              "displayName": "statut",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "relance_1",
+              "displayName": "relance_1",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "relance_2",
+              "displayName": "relance_2",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "48b8efb2-f300-40f6-ae8e-c5b0eaf5009c",
+      "name": "Noter l'envoi dans le tableau",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1680,
+        200
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "aggregate": "aggregateAllItemData",
+        "destinationFieldName": "signalements",
+        "options": {}
+      },
+      "id": "8e9c94ef-2620-47bd-a48b-ca863019c536",
+      "name": "Regrouper les signalements",
+      "type": "n8n-nodes-base.aggregate",
+      "typeVersion": 1,
+      "position": [
+        1200,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c6cfac37-096e-4180-a00f-2279221de8bc",
+              "leftValue": "={{ $('Config').first().json.mode_test }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "a4b6eb7e-fd53-4d34-a594-af1ded5dc9b7",
+      "name": "Mode test ? (signalements)",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1440,
+        400
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "85d7c6a9-bb63-4a7e-a0ad-2ae13147c35f",
+      "name": "Aperçu des signalements",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1680,
+        340
+      ]
+    },
+    {
+      "parameters": {
+        "fromEmail": "={{ $('Config').first().json.expediteur }}",
+        "toEmail": "={{ $('Config').first().json.equipe }}",
+        "subject": "=Relances de devis à faire par téléphone",
+        "emailFormat": "text",
+        "text": "={{ 'Ces relances n\\'ont pas pu partir par e-mail :\\n' + $json.signalements.map(s => '- ' + s.id_devis + ' (' + s.client + ') : ' + s.anomalie).join('\\n') }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "bee04034-fb21-44f9-a6f1-5af6e4dd551a",
+      "name": "Prévenir l'équipe",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        1680,
+        500
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "content": "## Configuration\nTout ce qui change d'un client à l'autre est dans **Config**.\n\n`mode_test` à `true` : le workflow calcule tout et s'arrête sur **Aperçu sans envoi**, sans rien envoyer. Le passer à `false` une fois le résultat vérifié.\n\n`date_reference` vide = aujourd'hui. Une date (AAAA-MM-JJ) permet de rejouer un jour précis.",
+        "height": 300,
+        "width": 380,
+        "color": 7
+      },
+      "id": "b0292d8b-c0c8-4126-a215-d89bf320b435",
+      "name": "Note 1",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        160,
+        -320
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Lecture du tableau\nOnglet **Devis** du Google Sheet de l'entreprise. Les colonnes de suivi (dates d'envoi) sont remplies par le workflow : rien n'est envoyé deux fois.",
+        "height": 140,
+        "width": 360,
+        "color": 7
+      },
+      "id": "869a1eea-d08d-48ff-a78a-ea44442b9d4a",
+      "name": "Note 2",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        560,
+        -120
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Règles\nDevis au statut « envoyé » (ou vide) : **relance 1** à `jours_relance_1` jours, **relance 2** à `jours_relance_2` jours.\nPassé sa validité, le devis est transmis une fois à l'équipe et passe au statut « expiré ».\nUne adresse invalide part en signalement : relance à faire par téléphone.",
+        "height": 240,
+        "width": 460,
+        "color": 7
+      },
+      "id": "02c6b168-2b59-4ccc-a9c4-e56e23b2e390",
+      "name": "Note 3",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        960,
+        -300
+      ]
+    }
+  ],
+  "connections": {
+    "Chaque jour à 10 h": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lancer à la main": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config": {
+      "main": [
+        [
+          {
+            "node": "Lire les devis",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lire les devis": {
+      "main": [
+        [
+          {
+            "node": "Préparer les relances",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Préparer les relances": {
+      "main": [
+        [
+          {
+            "node": "À envoyer ?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "À envoyer ?": {
+      "main": [
+        [
+          {
+            "node": "Mode test ?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Regrouper les signalements",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mode test ?": {
+      "main": [
+        [
+          {
+            "node": "Aperçu sans envoi",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Envoyer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Envoyer": {
+      "main": [
+        [
+          {
+            "node": "Noter l'envoi dans le tableau",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Regrouper les signalements": {
+      "main": [
+        [
+          {
+            "node": "Mode test ? (signalements)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mode test ? (signalements)": {
+      "main": [
+        [
+          {
+            "node": "Aperçu des signalements",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prévenir l'équipe",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Europe/Paris",
+    "saveManualExecutions": true,
+    "saveDataSuccessExecution": "none"
+  },
+  "pinData": {},
+  "tags": [
+    {
+      "name": "btp"
+    },
+    {
+      "name": "commercial"
+    }
+  ]
+}

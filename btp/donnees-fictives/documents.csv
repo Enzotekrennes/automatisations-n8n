@@ -1,0 +1,9 @@
+id_document,titulaire,email,type_document,date_emission,date_expiration,derniere_demande
+DOC01,Électricité Fictive,contact@electricite.example.com,attestation de vigilance URSSAF,2026-09-20,,
+DOC02,Électricité Fictive,contact@electricite.example.com,attestation d'assurance décennale,2027-01-01,2027-12-31,
+DOC03,Plâtrerie Imaginaire,contact@platrerie.example.com,attestation de vigilance URSSAF,2026-09-01,2027-03-01,2027-02-22 08:00
+DOC04,Plâtrerie Imaginaire,contact@platrerie.example.com,attestation d'assurance décennale,2026-04-10,2027-04-10,2027-03-12 08:00
+DOC05,Notre entreprise,,attestation d'assurance responsabilité civile,2026-04-01,01/04/2027,
+DOC06,Carrelage Fictif,contact@carrelage,attestation de vigilance URSSAF,2026-09-30,2027-03-30,
+DOC07,Menuiserie Fictive,contact@menuiserie.example.com,extrait Kbis,2027-01-10,,
+DOC08,Menuiserie Fictive,contact@menuiserie.example.com,attestation d'assurance décennale,,,

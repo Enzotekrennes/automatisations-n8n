@@ -1,0 +1,581 @@
+{
+  "name": "BTP – Documents des sous-traitants à renouveler (chaque lundi)",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "weeks",
+              "triggerAtDay": [
+                1
+              ],
+              "triggerAtHour": 8
+            }
+          ]
+        }
+      },
+      "id": "05e300a1-2ba9-475b-ab02-c907124ac042",
+      "name": "Chaque lundi à 8 h",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        100
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "49d41b39-cffb-4ee6-a824-4d801d87edec",
+      "name": "Lancer à la main",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "manual",
+        "assignments": {
+          "assignments": [
+            {
+              "id": "d6a141ad-feb8-43f1-aa17-95c912675254",
+              "name": "url_google_sheet",
+              "type": "string",
+              "value": "https://docs.google.com/spreadsheets/d/A_REMPLACER"
+            },
+            {
+              "id": "a7f625e0-d0a3-4b87-aa2d-a5472c1281ce",
+              "name": "preavis_jours",
+              "type": "number",
+              "value": 30
+            },
+            {
+              "id": "072c54e0-9cc5-460e-a665-ba234964bfe2",
+              "name": "intervalle_demande_jours",
+              "type": "number",
+              "value": 7
+            },
+            {
+              "id": "43829df8-8b97-4f41-a581-8a69f6459a44",
+              "name": "validite_mois_par_type",
+              "type": "object",
+              "value": "{\n  \"attestation de vigilance URSSAF\": 6,\n  \"extrait Kbis\": 3\n}"
+            },
+            {
+              "id": "eb1b0478-0aa6-4d09-a45c-072c098b14b7",
+              "name": "sujet_demande",
+              "type": "string",
+              "value": "{document} à renouveler"
+            },
+            {
+              "id": "c6888d7f-4a14-4153-ac85-1dcacd744a0b",
+              "name": "message_demande",
+              "type": "string",
+              "value": "Bonjour,\n\nVotre {document} {echeance}. Pour continuer à travailler ensemble sur nos chantiers, merci de nous transmettre le document à jour en réponse à ce message.\n\nMerci d'avance,\n{entreprise}"
+            },
+            {
+              "id": "09b75699-7b90-4427-a7a4-3138f5b38945",
+              "name": "entreprise",
+              "type": "string",
+              "value": "Rénovation Fictive"
+            },
+            {
+              "id": "6f673762-fabd-465c-ab1f-5d6f4e8df644",
+              "name": "telephone",
+              "type": "string",
+              "value": "04 00 00 00 00"
+            },
+            {
+              "id": "4b7870e7-3e6c-44de-a363-6ef6ed6b486b",
+              "name": "equipe",
+              "type": "string",
+              "value": "bureau@example.com"
+            },
+            {
+              "id": "5b9896eb-1e8c-4519-a6e1-3d654aed6e25",
+              "name": "expediteur",
+              "type": "string",
+              "value": "contact@example.com"
+            },
+            {
+              "id": "92abd165-7fd6-4282-ac87-7e4fc91aa486",
+              "name": "mode_test",
+              "type": "boolean",
+              "value": true
+            },
+            {
+              "id": "b8ee427b-791a-4d2b-ae78-2aace7e4db2e",
+              "name": "date_reference",
+              "type": "string",
+              "value": ""
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "options": {}
+      },
+      "id": "73d3d157-04e5-45bb-a734-bc9bae06e1a0",
+      "name": "Config",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        240,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "mode": "url",
+          "value": "={{ $('Config').first().json.url_google_sheet }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Documents"
+        },
+        "options": {}
+      },
+      "id": "5c78bb47-7ddf-4816-a107-a25265513627",
+      "name": "Lire les documents",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        480,
+        200
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// Watches the expiry of subcontractors' and the company's own compliance documents, asks each\n// subcontractor for the renewed document, and gives the team the weekly status.\nconst config = $('Config').first().json;\nconst aujourdHui = jourDeReference(config).toISODate();\nconst validites = Object.fromEntries(Object.entries(config.validite_mois_par_type).map(([type, mois]) => [type.toLowerCase(), Number(mois)]));\n\nconst sorties = [];\nconst expires = [];\nconst bientot = [];\nconst anomalies = [];\nfor (const { json: document } of $('Lire les documents').all()) {\n  const nom = `${document.type_document} de ${document.titulaire} (${document.id_document})`;\n  // Without an expiry date, some documents are only valid for a fixed time after issue\n  // (six months for the URSSAF certificate, three for a Kbis extract).\n  let expiration = dateIso(document.date_expiration);\n  const emission = dateIso(document.date_emission);\n  const duree = validites[String(document.type_document ?? '').trim().toLowerCase()];\n  if (!expiration && emission && duree) expiration = DateTime.fromISO(emission).plus({ months: duree }).toISODate();\n  if (!expiration) {\n    anomalies.push(`${nom} : date d'expiration manquante`);\n    continue;\n  }\n  const joursRestants = ecartJours(aujourdHui, expiration);\n  if (joursRestants > Number(config.preavis_jours)) continue;\n  (joursRestants < 0 ? expires : bientot).push(`${nom} : ${joursRestants < 0 ? 'expiré depuis le' : 'expire le'} ${dateLisible(expiration)}`);\n\n  // The company's own documents have no e-mail: they are renewed by the team, not requested.\n  if (!String(document.email ?? '').trim()) continue;\n  if (!adresseValide(document.email)) {\n    anomalies.push(`${nom} : adresse e-mail invalide, demande à faire par téléphone`);\n    continue;\n  }\n  const derniere = dateIso(document.derniere_demande);\n  if (derniere && ecartJours(derniere, aujourdHui) < Number(config.intervalle_demande_jours)) continue;\n  const valeurs = {\n    titulaire: document.titulaire,\n    document: document.type_document,\n    echeance: joursRestants < 0 ? `a expiré le ${dateLisible(expiration)}` : `expire le ${dateLisible(expiration)}`,\n    entreprise: config.entreprise,\n  };\n  sorties.push({ json: {\n    type: 'demande', id_document: document.id_document, email: String(document.email).trim(), derniere_demande: horodatage(),\n    sujet: remplirModele(config.sujet_demande, valeurs),\n    texte: remplirModele(config.message_demande, valeurs),\n  } });\n}\n\nif (expires.length || bientot.length || anomalies.length) {\n  const bloc = (titre, liste) => (liste.length ? ['', titre, ...liste.map((l) => `- ${l}`)] : []);\n  sorties.push({ json: {\n    type: 'synthese', email: config.equipe, expires, bientot, anomalies,\n    sujet: `Documents des sous-traitants : ${expires.length} expiré(s), ${bientot.length} à renouveler`,\n    texte: [\n      'Point hebdomadaire des documents obligatoires.',\n      ...bloc('Expirés (un sous-traitant sans attestation de vigilance à jour ne doit pas intervenir) :', expires),\n      ...bloc(`À renouveler dans les ${config.preavis_jours} jours :`, bientot),\n      ...bloc('À vérifier :', anomalies),\n    ].join('\\n'),\n  } });\n}\nreturn sorties;\n\n// --- Helpers ---\n// Reference day: the configured date when set (tests, replays), today otherwise.\nfunction jourDeReference(config) {\n  return config.date_reference\n    ? DateTime.fromISO(config.date_reference, { zone: 'Europe/Paris' })\n    : $today.setZone('Europe/Paris');\n}\n\n// Accepts 2027-03-17 or 17/03/2027 and returns an ISO date, or null.\nfunction dateIso(valeur) {\n  const texte = String(valeur ?? '').trim();\n  const francaise = texte.match(/^(\\d{2})\\/(\\d{2})\\/(\\d{4})$/);\n  const iso = francaise ? `${francaise[3]}-${francaise[2]}-${francaise[1]}` : texte.slice(0, 10);\n  return DateTime.fromISO(iso).isValid ? iso : null;\n}\n\n// Replaces {tags} in a template; unknown tags are left visible so a typo shows in the preview.\nfunction remplirModele(modele, valeurs) {\n  return String(modele ?? '').replace(/\\{(\\w+)\\}/g, (balise, cle) => valeurs[cle] ?? balise);\n}\n\nfunction adresseValide(email) {\n  return /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(String(email ?? '').trim());\n}\n\n// Timestamp written back to the sheet, in Paris time.\nfunction horodatage() {\n  return $now.setZone('Europe/Paris').toFormat('yyyy-MM-dd HH:mm');\n}\n\nfunction dateLisible(iso) {\n  return DateTime.fromISO(iso).setLocale('fr').toFormat('cccc d LLLL yyyy');\n}\n\n// Whole days from one ISO date to another (negative when \"a\" is earlier).\nfunction ecartJours(de, a) {\n  return Math.round(DateTime.fromISO(a).diff(DateTime.fromISO(de), 'days').days);\n}\n"
+      },
+      "id": "1e5f01b3-cc24-440b-adfa-710f73cb3539",
+      "name": "Vérifier les échéances",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "7091bc27-d507-46b7-a399-aa8db44c3e40",
+              "leftValue": "={{ $json.type }}",
+              "rightValue": "demande",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "e9b00de3-1bd6-4ba0-a7c0-0aee08e8e1ab",
+      "name": "Demande ?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        960,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "974e50a2-90d3-4013-a41e-c38f4e1d310a",
+              "leftValue": "={{ $('Config').first().json.mode_test }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "a81119b6-0711-4cff-a4fa-72431dd629d1",
+      "name": "Mode test ?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1200,
+        100
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "14cedb72-aada-4a53-a8cd-034b40efaf1d",
+      "name": "Aperçu sans envoi",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1440,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "fromEmail": "={{ $('Config').first().json.expediteur }}",
+        "toEmail": "={{ $json.email }}",
+        "subject": "={{ $json.sujet }}",
+        "emailFormat": "text",
+        "text": "={{ $json.texte }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "fe9cf982-7352-4467-a84b-adc29c97f3de",
+      "name": "Demander le document",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        1440,
+        200
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "mode": "url",
+          "value": "={{ $('Config').first().json.url_google_sheet }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Documents"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "id_document": "={{ $('Vérifier les échéances').item.json.id_document }}",
+            "derniere_demande": "={{ $('Vérifier les échéances').item.json.derniere_demande }}"
+          },
+          "matchingColumns": [
+            "id_document"
+          ],
+          "schema": [
+            {
+              "id": "id_document",
+              "displayName": "id_document",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "derniere_demande",
+              "displayName": "derniere_demande",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "8f40b541-5082-4482-af95-ae5d6a447290",
+      "name": "Noter l'envoi dans le tableau",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1680,
+        200
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "ca30de8c-0544-4ea7-a45c-d80e07312936",
+              "leftValue": "={{ $('Config').first().json.mode_test }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "f7f9b5d5-ede2-424e-aaf2-9934808ba2c2",
+      "name": "Mode test ? (autres envois)",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1200,
+        400
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "323a5671-3a12-4806-a213-eefec41c452e",
+      "name": "Aperçu du point hebdomadaire",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1440,
+        340
+      ]
+    },
+    {
+      "parameters": {
+        "fromEmail": "={{ $('Config').first().json.expediteur }}",
+        "toEmail": "={{ $json.email }}",
+        "subject": "={{ $json.sujet }}",
+        "emailFormat": "both",
+        "text": "={{ $json.texte }}",
+        "html": "={{ $json.html }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "d7f587a3-bed3-4933-a52f-280783f218fc",
+      "name": "Envoyer le point à l'équipe",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        1440,
+        500
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "content": "## Configuration\nTout ce qui change d'un client à l'autre est dans **Config**.\n\n`mode_test` à `true` : le workflow calcule tout et s'arrête sur **Aperçu sans envoi**, sans rien envoyer. Le passer à `false` une fois le résultat vérifié.\n\n`date_reference` vide = aujourd'hui. Une date (AAAA-MM-JJ) permet de rejouer un jour précis.",
+        "height": 300,
+        "width": 380,
+        "color": 7
+      },
+      "id": "0d854953-2ae2-4c4b-abcc-31c8cc456c33",
+      "name": "Note 1",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        160,
+        -320
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Lecture du tableau\nOnglet **Documents** du Google Sheet de l'entreprise. Les colonnes de suivi (dates d'envoi) sont remplies par le workflow : rien n'est envoyé deux fois.",
+        "height": 140,
+        "width": 360,
+        "color": 7
+      },
+      "id": "9ef122d3-69ba-48b0-a23b-3ac5ff8df1c3",
+      "name": "Note 2",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        560,
+        -120
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Pourquoi\nPour tout contrat de sous-traitance d'au moins 5 000 € HT, l'entreprise doit obtenir l'attestation de vigilance URSSAF à la signature puis tous les six mois, sous peine d'être solidaire des cotisations impayées.\n\nSans `date_expiration`, la date est déduite de `date_emission` et de `validite_mois_par_type`. Les documents de l'entreprise elle-même (sans e-mail) ne sont pas demandés, seulement listés dans le point.",
+        "height": 320,
+        "width": 480,
+        "color": 7
+      },
+      "id": "e4436a82-9beb-4b49-a653-bfd9cab94302",
+      "name": "Note 3",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        960,
+        -380
+      ]
+    }
+  ],
+  "connections": {
+    "Chaque lundi à 8 h": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lancer à la main": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config": {
+      "main": [
+        [
+          {
+            "node": "Lire les documents",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lire les documents": {
+      "main": [
+        [
+          {
+            "node": "Vérifier les échéances",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Vérifier les échéances": {
+      "main": [
+        [
+          {
+            "node": "Demande ?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Demande ?": {
+      "main": [
+        [
+          {
+            "node": "Mode test ?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Mode test ? (autres envois)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mode test ?": {
+      "main": [
+        [
+          {
+            "node": "Aperçu sans envoi",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Demander le document",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Demander le document": {
+      "main": [
+        [
+          {
+            "node": "Noter l'envoi dans le tableau",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mode test ? (autres envois)": {
+      "main": [
+        [
+          {
+            "node": "Aperçu du point hebdomadaire",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Envoyer le point à l'équipe",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Europe/Paris",
+    "saveManualExecutions": true
+  },
+  "pinData": {},
+  "tags": [
+    {
+      "name": "btp"
+    },
+    {
+      "name": "conformité"
+    }
+  ]
+}
